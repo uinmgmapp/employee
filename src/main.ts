@@ -1,0 +1,261 @@
+import './shared/fonts';
+import './shared/styles.css';
+import './app.css';
+import { sb, whoami, errText, type Whoami } from './shared/supabase';
+import { requireSession, ensureMfa, signOut, notice } from './shared/auth';
+import { h, mount, toast, fmtDate, fmtDateTime } from './shared/ui';
+import { t, lang } from './shared/i18n';
+import { shell, card, field, sheet } from './shared/shell';
+import { navGroups } from './shared/nav';
+import { tx, type TKey } from './text';
+
+type Emp = {
+  id: string; employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
+  unit_id: string | null; position: string | null; supervisor_id: string | null; status: string; joined_on: string | null;
+  employment_type: string | null; probation_end: string | null; contract_end: string | null; site_id: string | null;
+};
+type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
+type LType = { code: string; name: string; name_th: string | null; active: boolean };
+type LReq = { id: string; employee_id: string; employee_name: string; leave_type: string; start_date: string; end_date: string; part: string;
+  days: number; reason: string | null; status: string; decision_note: string | null; created_at: string };
+type CReq = { id: string; field: string; old_value: string | null; new_value: string; status: string; created_at: string; note: string | null };
+type Punch = { id: string; kind: 'in' | 'out'; site_name: string | null; device_time: string; offline: boolean; voided: boolean; note: string | null };
+type Phone = { device_key: string; label: string | null; activated_at: string };
+type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
+
+const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'phone'] as const;
+const SIDE: readonly string[] = ['dashboard', 'work'];
+type Tab = typeof TABS[number];
+
+const root = document.getElementById('app')!;
+let me: Whoami;
+let emp: Emp;
+let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'dashboard';
+let bal: Bal[] = [], types: LType[] = [], myLeave: LReq[] = [], teamLeave: LReq[] = [], creqs: CReq[] = [], tasks: Task[] = [];
+let held = 0, toAccept = 0, supName = '', unitName = '', siteName = '';
+
+const opt = (v: string, label: string, sel = false) => h('option', { value: v, selected: sel || undefined }, label);
+const d = (iso: string | null) => (iso ? fmtDate(iso, lang) : '');
+const typeName = (code: string) => { const x = types.find((y) => y.code === code) ?? bal.find((y) => y.leave_type === code);
+  return x ? (lang === 'th' && x.name_th ? x.name_th : x.name) : code; };
+const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'pending' ? 'amb' : s === 'rejected' ? 'red' : ''}` }, tx(s as TKey) ?? s);
+const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + k); render(); };
+const kpi = (v: number | string, l: string, tone = '', go?: () => void) =>
+  h(go ? 'button' : 'div', { class: `kpi ${tone}`, onclick: go }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
+
+async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) { toast(errText(error), 'err'); throw error; }
+  return data as T;
+}
+
+async function start() {
+  await requireSession(root);
+  try { me = await whoami(); } catch (e) { notice(root, tx('title'), errText(e)); return; }
+  if (!me.employee) { notice(root, tx('title'), t('notLinked'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
+  await loadAll();
+  render();
+}
+
+async function loadAll() {
+  const id = me.employee!.id;
+  const [e, b, lt, lr, cr, tk, a, ho] = await Promise.all([
+    sb.from('employees').select('*').eq('id', id).single(),
+    sb.rpc('leave_balance', { p_employee: null, p_year: null }),
+    sb.from('leave_types').select('code, name, name_th, active').eq('active', true).order('code'),
+    sb.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(200),
+    sb.from('change_requests').select('*').eq('employee_id', id).order('created_at', { ascending: false }).limit(50),
+    sb.from('lifecycle_tasks').select('id, title, title_th, owner, due_on, done_at').eq('employee_id', id).eq('owner', 'employee').order('sort'),
+    sb.from('assets').select('id', { count: 'exact', head: true }).eq('assigned_to', id),
+    sb.from('asset_handovers').select('id', { count: 'exact', head: true }).eq('to_id', id).eq('status', 'pending'),
+  ]);
+  emp = e.data as Emp;
+  bal = (b.data ?? []) as Bal[]; types = (lt.data ?? []) as LType[];
+  const all = (lr.data ?? []) as LReq[];
+  myLeave = all.filter((r) => r.employee_id === id);
+  teamLeave = all.filter((r) => r.employee_id !== id && r.status === 'pending');
+  creqs = (cr.data ?? []) as CReq[]; tasks = (tk.data ?? []) as Task[];
+  held = a.count ?? 0; toAccept = ho.count ?? 0;
+  const [sup, un, st] = await Promise.all([
+    emp.supervisor_id ? sb.rpc('my_supervisor') : Promise.resolve({ data: null }),
+    emp.unit_id ? sb.from('units').select('name').eq('id', emp.unit_id).maybeSingle() : Promise.resolve({ data: null }),
+    emp.site_id ? sb.from('sites').select('name').eq('id', emp.site_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  supName = (sup.data as string | null) ?? '';
+  unitName = (un.data as { name?: string } | null)?.name ?? ''; siteName = (st.data as { name?: string } | null)?.name ?? '';
+}
+async function refresh() { await loadAll(); render(); }
+
+const openSteps = () => tasks.filter((x) => !x.done_at);
+
+function render() {
+  const waiting = teamLeave.length + toAccept + openSteps().length;
+  const acts: Node[] = [];
+  if (tab === 'leave' || tab === 'dashboard') acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
+  const view = shell({
+    root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'emp',
+    groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
+      work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
+    title: tx(tab), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
+    tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
+  });
+  mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'details' ? detailsView()
+    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : phoneView());
+}
+
+// ---------- dashboard ----------
+function balGrid() {
+  return bal.length ? h('div', { class: 'balgrid' }, bal.map((b) => h('div', { class: 'bal' },
+    h('div', { class: 'v' }, b.remaining), h('div', { class: 'l' }, `${lang === 'th' && b.name_th ? b.name_th : b.name} · ${tx('allowance')} ${b.allowance}`),
+    h('div', { class: 's' }, `${b.used} ${tx('used')}${b.pending ? ` · ${b.pending} ${tx('waiting')}` : ''}`)))) : h('div', { class: 'empty' }, tx('nothing'));
+}
+
+function dashboardView() {
+  const waitMine = myLeave.filter((r) => r.status === 'pending').length;
+  return [
+    h('div', { class: 'kpis' },
+      kpi(waitMine, tx('history') + ' · ' + tx('waiting'), waitMine ? 'amb' : '', () => goTab('leave')),
+      kpi(held, tx('assetsHeld'), '', () => { location.href = '../assets/#mine'; }),
+      kpi(toAccept, tx('toAccept'), toAccept ? 'amb' : '', () => { location.href = '../assets/#mine'; }),
+      teamLeave.length ? kpi(teamLeave.length, tx('teamLeave'), 'amb', () => goTab('work')) : null,
+      openSteps().length ? kpi(openSteps().length, tx('steps'), 'amb', () => goTab('work')) : null),
+    card(tx('balance'), balGrid(), { acts: [h('button', { class: 'btn sm', onclick: () => goTab('leave') }, tx('leave'))] }),
+    me.access.field ? card(tx('phone'), h('div', { class: 'mut sm' }, tx('phoneHelp')), { acts: [h('button', { class: 'btn sm', onclick: () => goTab('phone') }, tx('getCode'))] }) : null,
+  ];
+}
+
+// ---------- my work ----------
+function workView() {
+  const steps = openSteps();
+  if (!teamLeave.length && !toAccept && !steps.length) return h('div', { class: 'empty' }, tx('allClear'));
+  return [
+    toAccept ? h('div', { class: 'banner warn row' }, h('span', { class: 'grow' }, `${tx('toAccept')} (${toAccept})`), h('a', { class: 'btn sm', href: '../assets/#mine' }, tx('openAssets'))) : null,
+    teamLeave.length ? card(`${tx('teamLeave')} (${teamLeave.length})`, h('ul', { class: 'list' }, teamLeave.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, h('b', null, r.employee_name), ` · ${typeName(r.leave_type)} · ${r.days} ${tx('days')}`),
+        h('div', { class: 'xs mut' }, [`${d(r.start_date)}${r.end_date !== r.start_date ? ' – ' + d(r.end_date) : ''}`, r.reason].filter(Boolean).join(' · '))),
+      h('button', { class: 'btn sm', onclick: () => decide(r, 'rejected') }, tx('reject')),
+      h('button', { class: 'btn sm p', onclick: () => decide(r, 'approved') }, tx('approve'))))), { flush: true }) : null,
+    steps.length ? card(tx('steps'), h('div', null, steps.map((x) => h('div', { class: 'task' },
+      h('div', { class: 'tt2' }, lang === 'th' && x.title_th ? x.title_th : x.title, x.due_on ? h('div', { class: 'xs mut' }, `${tx('due')} ${d(x.due_on)}`) : null))))) : null,
+  ];
+}
+
+function decide(r: LReq, decision: 'approved' | 'rejected') {
+  const note = h('textarea', { rows: 2 });
+  const { close } = sheet(`${tx(decision === 'approved' ? 'approve' : 'reject')} · ${r.employee_name}`, [h('div', { class: 'mut sm' }, tx('mfa')), field(tx('note'), note, { full: true })],
+    [h('button', { type: 'submit', class: 'btn p' }, tx(decision === 'approved' ? 'approve' : 'reject'))], async () => {
+      if (!(await ensureMfa(root, render))) return;
+      try { await rpc('decide_leave', { p_id: r.id, p_decision: decision, p_note: note.value.trim() || null }); close(); toast(tx('saved')); await refresh(); } catch { /* shown */ }
+    });
+}
+
+// ---------- my details ----------
+function detailsView() {
+  const pend = new Map(creqs.filter((r) => r.status === 'pending').map((r) => [r.field, r]));
+  const row = (l: string, v: unknown, f?: string) => h('div', { class: 'fl' }, h('label', null, l),
+    h('div', { class: 'row' }, h('span', { class: 'grow' }, v ? String(v) : '—'),
+      f && pend.has(f) ? h('span', { class: 'pill amb' }, `${tx('pendingHr')}: ${pend.get(f)!.new_value || '—'}`) : null,
+      f ? h('button', { class: 'btn sm ghost', onclick: () => askChange(f, v ? String(v) : '') }, tx('change')) : null));
+  return [
+    card(tx('details'), [
+      h('div', { class: 'fg' },
+        row(tx('name'), emp.full_name, 'full_name'), row(tx('nameTh'), emp.full_name_th, 'full_name_th'), row(tx('nickname'), emp.nickname, 'nickname'),
+        row(tx('phoneNo'), emp.phone, 'phone'), row(tx('email'), emp.email), row(tx('empNo'), emp.employee_no), row(tx('unit'), unitName),
+        row(tx('position'), emp.position), row(tx('supervisor'), supName), row(tx('site'), siteName), row(tx('joined'), d(emp.joined_on)),
+        row(tx('empType'), emp.employment_type ? tx(emp.employment_type as TKey) : ''),
+        emp.probation_end ? row(tx('probationEnd'), d(emp.probation_end)) : null, emp.contract_end ? row(tx('contractEnd'), d(emp.contract_end)) : null),
+      h('div', { class: 'mut sm' }, tx('changeHelp')),
+    ]),
+    creqs.length ? card(tx('yourRequests'), h('ul', { class: 'list' }, creqs.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, `${tx(('f_' + r.field) as TKey)}: ${r.new_value || '—'}`), h('div', { class: 'xs mut' }, [fmtDateTime(r.created_at, lang), r.note].filter(Boolean).join(' · '))),
+      pill(r.status)))), { flush: true }) : null,
+  ];
+}
+
+function askChange(f: string, cur: string) {
+  const inp = h('input', { value: cur, type: f === 'phone' ? 'tel' : 'text', required: f !== 'nickname' });
+  const { close } = sheet(`${tx('askChange')} · ${tx(('f_' + f) as TKey)}`, [field(tx('newValue'), inp, { full: true })],
+    [h('button', { type: 'submit', class: 'btn p' }, tx('save'))], async () => {
+      try { await rpc('request_change', { p_field: f, p_value: inp.value }); close(); toast(tx('changeSent')); await refresh(); } catch { /* shown */ }
+    });
+  inp.focus();
+}
+
+// ---------- leave ----------
+function leaveView() {
+  return [
+    card(tx('balance'), balGrid()),
+    card(tx('history'), myLeave.length ? h('ul', { class: 'list' }, myLeave.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, `${typeName(r.leave_type)} · ${r.days} ${tx('days')}`),
+        h('div', { class: 'xs mut' }, [`${d(r.start_date)}${r.end_date !== r.start_date ? ' – ' + d(r.end_date) : ''}`, r.part !== 'full' ? tx(r.part as TKey) : null, r.reason, r.decision_note].filter(Boolean).join(' · '))),
+      pill(r.status),
+      r.status === 'pending' ? h('button', { class: 'btn sm ghost', onclick: async () => { try { await rpc('cancel_leave', { p_id: r.id }); toast(tx('saved')); await refresh(); } catch { /* shown */ } } }, tx('cancelReq')) : null))) : h('div', { class: 'empty' }, tx('nothing')), { flush: true }),
+  ];
+}
+
+function requestLeave() {
+  const today = new Date().toISOString().slice(0, 10);
+  const type = h('select', { required: true }, types.map((x, i) => opt(x.code, lang === 'th' && x.name_th ? x.name_th : x.name, i === 0)));
+  const from = h('input', { type: 'date', required: true, value: today }), to = h('input', { type: 'date', required: true, value: today });
+  const part = h('select', null, opt('full', tx('full'), true), opt('am', tx('am')), opt('pm', tx('pm')));
+  const reason = h('textarea', { rows: 2 });
+  from.addEventListener('change', () => { if (to.value < from.value) to.value = from.value; });
+  part.addEventListener('change', () => { if (part.value !== 'full') to.value = from.value; });
+  const { close } = sheet(tx('request'), [h('div', { class: 'fg' }, field(tx('type'), type), field(tx('part'), part), field(tx('from'), from), field(tx('to'), to)),
+    field(tx('reason'), reason, { full: true })], [h('button', { type: 'submit', class: 'btn p' }, tx('request'))], async () => {
+    try {
+      await rpc('request_leave', { p_id: crypto.randomUUID(), p_type: type.value, p_start: from.value, p_end: part.value === 'full' ? to.value : from.value,
+        p_part: part.value, p_reason: reason.value.trim() || null, p_client_created_at: new Date().toISOString() });
+      close(); toast(tx('sent')); tab = 'leave'; await refresh();
+    } catch { /* shown */ }
+  });
+}
+
+// ---------- attendance ----------
+function attendanceView() {
+  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  (async () => {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { data, error } = await sb.from('punches').select('id, kind, site_name, device_time, offline, voided, note').eq('employee_id', me.employee!.id)
+      .gte('device_time', since).order('device_time', { ascending: false });
+    if (error) { mount(box, h('div', { class: 'empty' }, errText(error))); return; }
+    const list = (data ?? []) as Punch[];
+    const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+    mount(box,
+      h('div', { class: 'banner info' }, me.access.field ? tx('fieldOnly') : tx('noFieldAccess')),
+      card(`${tx('last30')} (${list.length})`, list.length ? h('ul', { class: 'list' }, list.map((p) => h('li', { class: p.voided ? 'mut' : '' },
+        h('div', { class: 'grow' }, h('div', null, h('b', null, d(p.device_time)), ` · ${time(p.device_time)}`),
+          h('div', { class: 'xs mut' }, [p.site_name, p.offline ? tx('offline') : null, p.note].filter(Boolean).join(' · '))),
+        p.voided ? h('span', { class: 'pill' }, tx('voided')) : h('span', { class: `pill ${p.kind === 'in' ? 'grn' : ''}` }, p.kind === 'in' ? tx('clockIn') : tx('clockOut'))))) : h('div', { class: 'empty' }, tx('nothing')), { flush: true }));
+  })();
+  return box;
+}
+
+// ---------- my phone ----------
+function phoneView() {
+  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const codeBox = h('div');
+  (async () => {
+    const { data } = await sb.rpc('my_phones');
+    const phones = (data ?? []) as Phone[];
+    mount(box,
+      card(tx('phone'), [
+        h('div', { class: 'mut sm' }, tx('phoneHelp')), codeBox,
+        h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: async () => {
+          try {
+            const r = await rpc<{ code: string; expires_at: string }>('activation_code_new', { p_employee: null });
+            mount(codeBox, h('div', { class: 'dsec' }, tx('yourCode')), h('div', { class: 'code6' }, r.code), h('div', { class: 'mut sm' }, tx('codeValid')));
+          } catch { /* shown */ }
+        } }, tx('getCode'))),
+      ]),
+      card(tx('phones'), phones.length ? h('ul', { class: 'list' }, phones.map((p) => h('li', null,
+        h('div', { class: 'grow' }, h('div', null, p.label ?? '—'), h('div', { class: 'xs mut' }, `${tx('activatedOn')} ${fmtDateTime(p.activated_at, lang)}`)),
+        h('button', { class: 'btn sm ghost', onclick: async () => {
+          if (!confirm(tx('removeAsk'))) return;
+          try { await rpc('phone_remove', { p_device: p.device_key, p_employee: null }); toast(tx('saved')); render(); } catch { /* shown */ }
+        } }, tx('removePhone'))))) : h('div', { class: 'empty' }, tx('noPhones')), { flush: true }));
+  })();
+  return box;
+}
+
+start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));
