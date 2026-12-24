@@ -94,7 +94,7 @@ function render() {
   if (tab === 'leave' || tab === 'dashboard') acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
   const view = shell({
     root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'emp',
-    groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
+    brand: tx('title'), groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
       work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
     title: tx(tab), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
     tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
