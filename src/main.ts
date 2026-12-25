@@ -27,7 +27,7 @@ type SReq = { id: string; ref: string; status: string; site_code: string; create
 type Site = { id: string; code: string; name: string };
 type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
 
-const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'phone'] as const;
+const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'visitors', 'incident', 'phone'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -98,6 +98,11 @@ async function loadAll() {
   myTrn = (tr.data ?? []) as MyTrn[];
   const ra = await sb.from('trn_resources').select('id, title, title_th, ack_due_on').eq('needs_my_ack', true).order('ack_due_on');
   myAcks = (ra.data ?? []) as MyAck[];
+  const [ic, vi] = await Promise.all([
+    sb.from('incidents').select('id, ref, title, category, severity, status, occurred_at, site_name').eq('reported_by', id).order('occurred_at', { ascending: false }).limit(50),
+    sb.from('visitors').select('id, ref, full_name, company, purpose, expected_on, status, site_name, checked_in_at, checked_out_at').or(`host_id.eq.${id},created_by.eq.${id}`).order('expected_on', { ascending: false }).limit(100),
+  ]);
+  myIncs = (ic.data ?? []) as MyInc[]; myVis = (vi.data ?? []) as MyVis[];
   const sp = await sb.from('trn_session_people').select('session_id, checked_in_at').eq('employee_id', id).limit(50);
   const sids = ((sp.data ?? []) as { session_id: string; checked_in_at: string | null }[]);
   const tss = sids.length ? await sb.from('trn_sessions').select('id, course_title, course_title_th, starts_at, ends_at, place, mode, meeting_link, status').in('id', sids.map((x) => x.session_id)) : { data: [] };
@@ -163,6 +168,8 @@ const openSteps = () => tasks.filter((x) => !x.done_at);
 function render() {
   const waiting = teamLeave.length + toAccept + openSteps().length;
   const acts: Node[] = [];
+  if (tab === 'incident') acts.push(h('button', { class: 'btn p', onclick: () => reportIncident() }, '+ ' + t('reportIncident')));
+  if (tab === 'visitors') acts.push(h('button', { class: 'btn p', disabled: !allSites.length, onclick: () => editVisitor() }, '+ ' + tx('visNew')));
   if (tab === 'supplies') acts.push(h('button', { class: 'btn p', disabled: !sitems.length, onclick: () => requestSupplies() }, '+ ' + t('sNew')));
   if (tab === 'leave' || tab === 'dashboard') acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
   const view = shell({
@@ -173,7 +180,7 @@ function render() {
     tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
   });
   mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'details' ? detailsView()
-    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : phoneView());
+    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : tab === 'visitors' ? visitorsView() : tab === 'incident' ? incidentView() : phoneView());
 }
 
 // ---------- dashboard ----------
@@ -364,6 +371,70 @@ function phoneView() {
         } }, tx('removePhone'))))) : h('div', { class: 'empty' }, tx('noPhones')), { flush: true }));
   })();
   return box;
+}
+
+// ---------- report an incident (ISO 27001: every employee reports security events) ----------
+type MyInc = { id: string; ref: string; title: string; category: string; severity: string; status: string; occurred_at: string; site_name: string | null };
+let myIncs: MyInc[] = [];
+const incPill = (s: string) => h('span', { class: `pill ${s === 'closed' ? 'grn' : s === 'reported' ? 'amb' : ''}` }, tx(('inc_' + s) as TKey) ?? s);
+function incidentView() {
+  return [h('div', { class: 'banner info' }, tx('incHelp')),
+    card(tx('incMine'), myIncs.length ? h('ul', { class: 'list' }, myIncs.map((i) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, i.title), h('div', { class: 'xs mut' }, [i.ref, t(('cat' + i.category[0].toUpperCase() + i.category.slice(1)) as never), t(('sev' + i.severity[0].toUpperCase() + i.severity.slice(1)) as never), fmtDateTime(i.occurred_at, lang), i.site_name].filter(Boolean).join(' · '))),
+      incPill(i.status)))) : h('div', { class: 'empty' }, tx('incNone')), { flush: true })];
+}
+function reportIncident() {
+  const title = h('input', { required: true, minlength: 3, maxlength: 200 }) as HTMLInputElement;
+  const cats: [string, string][] = [['security', 'catSecurity'], ['safety', 'catSafety'], ['equipment', 'catEquipment'], ['environment', 'catEnvironment'], ['service', 'catService'], ['other', 'catOther']];
+  const sevs: [string, string][] = [['low', 'sevLow'], ['medium', 'sevMedium'], ['high', 'sevHigh'], ['critical', 'sevCritical']];
+  const cat = h('select', null, cats.map(([v, k]) => opt(v, t(k as never)))) as HTMLSelectElement;
+  const sev = h('select', null, sevs.map(([v, k]) => opt(v, t(k as never), v === 'medium'))) as HTMLSelectElement;
+  const now = new Date(); now.setSeconds(0, 0);
+  const when = h('input', { type: 'datetime-local', required: true, value: new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }) as HTMLInputElement;
+  const site = h('select', null, opt('', '—'), allSites.map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === emp.site_id))) as HTMLSelectElement;
+  const desc = h('textarea', { rows: 3 }) as HTMLTextAreaElement;
+  const action = h('textarea', { rows: 2 }) as HTMLTextAreaElement;
+  const hurt = h('input', { type: 'checkbox' }) as HTMLInputElement;
+  const { close } = sheet(t('reportIncident'), [h('div', { class: 'mut sm' }, tx('incFormHelp')),
+    h('div', { class: 'fg' }, field(t('whatHappened'), title, { full: true }), field(t('category'), cat), field(t('severity'), sev), field(t('whenHappened'), when), field(t('site'), site),
+      field(t('details'), desc, { full: true }), field(t('immediateAction'), action, { full: true })), h('label', { class: 'chk' }, hurt, ' ', t('injuries'))] as Node[],
+  [h('button', { type: 'submit', class: 'btn p' }, t('send'))], async () => {
+    try {
+      await rpc('report_incident', { p_id: crypto.randomUUID(), p_title: title.value.trim(), p_category: cat.value, p_severity: sev.value, p_occurred_at: new Date(when.value).toISOString(),
+        p_description: desc.value.trim() || null, p_site: site.value || null, p_asset: null, p_injuries: hurt.checked, p_immediate_action: action.value.trim() || null });
+      close(); toast(tx('incSent')); tab = 'incident'; await refresh();
+    } catch { /* shown */ }
+  });
+}
+
+// ---------- my visitors ----------
+type MyVis = { id: string; ref: string; full_name: string; company: string | null; purpose: string | null; expected_on: string; status: string; site_name: string | null; checked_in_at: string | null; checked_out_at: string | null };
+let myVis: MyVis[] = [];
+function visitorsView() {
+  const up = myVis.filter((v) => !['out', 'cancelled'].includes(v.status)), past = myVis.filter((v) => ['out', 'cancelled'].includes(v.status));
+  const row = (v: MyVis) => h('li', null, h('div', { class: 'grow' }, h('div', null, v.full_name, v.company ? h('span', { class: 'mut' }, ` · ${v.company}`) : null),
+    h('div', { class: 'xs mut' }, [v.ref, d(v.expected_on), v.site_name, v.purpose].filter(Boolean).join(' · '))),
+    h('span', { class: `pill ${v.status === 'in' ? 'grn' : v.status === 'expected' ? 'amb' : ''}` }, tx(('vs_' + v.status) as TKey) ?? v.status),
+    v.status === 'expected' ? h('button', { class: 'btn sm ghost', onclick: () => editVisitor(v) }, t('edit')) : null,
+    v.status === 'expected' ? h('button', { class: 'btn sm ghost', onclick: async () => { if (!confirm(tx('visCancelQ'))) return; try { await rpc('visitor_cancel', { p_id: v.id }); toast(tx('saved')); await refresh(); } catch { /* shown */ } } }, tx('cancelReq')) : null);
+  return [h('div', { class: 'banner info' }, tx('visHelp')),
+    card(`${tx('visUpcoming')} (${up.length})`, up.length ? h('ul', { class: 'list' }, up.map(row)) : h('div', { class: 'empty' }, tx('visNone')), { flush: true }),
+    past.length ? card(tx('visPast'), h('ul', { class: 'list' }, past.slice(0, 30).map(row)), { flush: true }) : null];
+}
+function editVisitor(v?: MyVis) {
+  const name = h('input', { required: true, value: v?.full_name ?? '' }) as HTMLInputElement;
+  const company = h('input', { value: v?.company ?? '' }) as HTMLInputElement;
+  const phone = h('input', { type: 'tel' }) as HTMLInputElement;
+  const purpose = h('input', { value: v?.purpose ?? '' }) as HTMLInputElement;
+  const on = h('input', { type: 'date', required: true, value: v?.expected_on ?? new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) }) as HTMLInputElement;
+  const site = h('select', { required: true }, allSites.map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === emp.site_id))) as HTMLSelectElement;
+  const note = h('input') as HTMLInputElement;
+  const { close } = sheet(v ? `${t('edit')} · ${v.ref}` : tx('visNew'), [h('div', { class: 'fg' }, field(tx('visName'), name), field(tx('visCompany'), company), field(tx('visPhone'), phone, { help: tx('visPhoneHelp') }),
+    field(tx('visPurpose'), purpose), field(tx('visDate'), on), field(t('site'), site), field(t('note'), note, { full: true }))] as Node[],
+  [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
+    try { await rpc('visitor_save', { p: { id: v?.id ?? '', full_name: name.value, company: company.value, phone: phone.value, purpose: purpose.value, expected_on: on.value, site_id: site.value, note: note.value } });
+      close(); toast(tx('visSaved')); tab = 'visitors'; await refresh(); } catch { /* shown */ }
+  });
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));

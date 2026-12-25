@@ -2,6 +2,12 @@ import { lang } from './shared/i18n';
 
 const en = {
   sesTitle: 'My training sessions', sesOnline: 'Online', sesJoin: 'Join the call', sesCheckIn: 'Check in', sesIn: 'Checked in', sesPinHelp: 'Type the 6-digit code shown on the trainer\'s screen.', sesPinWrong: 'That code is not right. Check the screen and try again.',
+  visitors: 'Visitors', incident: 'Report an incident', incHelp: 'Report anything that could affect information security, safety or our service: a lost laptop or phone, a suspicious email or call, a door left open, a data leak, an injury or damage. Report it as soon as you notice it, even if you are not sure.',
+  incFormHelp: 'Tell us what you saw. The right team is told straight away.', incMine: 'My reports', incNone: 'You have not reported anything yet.', incSent: 'Thank you. Your report has been sent.',
+  inc_reported: 'Reported', inc_acknowledged: 'Being handled', inc_closed: 'Closed',
+  visHelp: 'Register a visitor you are expecting, so reception knows who is coming. Reception checks them in and out.', visUpcoming: 'Expected visitors', visPast: 'Past visits', visNone: 'No visitors expected.',
+  visNew: 'Register a visitor', visName: 'Visitor\'s name', visCompany: 'Company', visPhone: 'Phone', visPhoneHelp: 'Optional, so reception can call them.', visPurpose: 'Purpose of visit', visDate: 'Date',
+  visSaved: 'Visitor registered.', visCancelQ: 'Cancel this visit?', vs_expected: 'Expected', vs_in: 'Here now', vs_out: 'Left', vs_cancelled: 'Cancelled',
   lcTitle: 'Learning center', lcHelp: 'Courses, learning paths, guides and recordings you can take any time.', lcConfirmBy: 'Please confirm you have read it by', lcRead: 'Read', lcOpen: 'Open the Learning center',
   trnTitle: 'My training to do', trnDue: 'due', trnOpen: 'Start', trnNone: 'No training due.', trnAll: 'All my training',
   licTitle: 'Licences and certificates', licNone: 'None recorded yet.', licAdd: 'Add one in Training', licExp: 'Expires', licNoExp: 'No expiry', ls_to_check: 'Waiting for check', ls_valid: 'Valid', ls_expiring: 'Expires soon', ls_expired: 'Expired', ls_rejected: 'Turned down',
@@ -29,6 +35,12 @@ const en = {
 type Dict = typeof en;
 const th: Dict = {
   sesTitle: 'รอบอบรมของฉัน', sesOnline: 'ออนไลน์', sesJoin: 'เข้าร่วมการประชุม', sesCheckIn: 'เช็คอิน', sesIn: 'เช็คอินแล้ว', sesPinHelp: 'พิมพ์รหัส 6 หลักที่แสดงบนหน้าจอของวิทยากร', sesPinWrong: 'รหัสไม่ถูกต้อง ตรวจดูหน้าจอแล้วลองอีกครั้ง',
+  visitors: 'ผู้มาติดต่อ', incident: 'แจ้งเหตุการณ์', incHelp: 'แจ้งทุกเรื่องที่อาจกระทบความปลอดภัยของข้อมูล ความปลอดภัย หรือการให้บริการ เช่น โน้ตบุ๊กหรือโทรศัพท์หาย อีเมลหรือโทรศัพท์ที่น่าสงสัย ประตูที่เปิดทิ้งไว้ ข้อมูลรั่วไหล การบาดเจ็บ หรือความเสียหาย แจ้งทันทีที่พบ แม้ไม่แน่ใจ',
+  incFormHelp: 'บอกสิ่งที่คุณพบ ทีมที่เกี่ยวข้องจะได้รับแจ้งทันที', incMine: 'รายการที่ฉันแจ้ง', incNone: 'คุณยังไม่ได้แจ้งเหตุการณ์', incSent: 'ขอบคุณ ส่งรายงานแล้ว',
+  inc_reported: 'แจ้งแล้ว', inc_acknowledged: 'กำลังดำเนินการ', inc_closed: 'ปิดแล้ว',
+  visHelp: 'ลงทะเบียนผู้มาติดต่อที่คุณรอพบ เพื่อให้แผนกต้อนรับทราบ แผนกต้อนรับเป็นผู้บันทึกเข้าและออก', visUpcoming: 'ผู้มาติดต่อที่รอพบ', visPast: 'การมาติดต่อที่ผ่านมา', visNone: 'ไม่มีผู้มาติดต่อที่รอพบ',
+  visNew: 'ลงทะเบียนผู้มาติดต่อ', visName: 'ชื่อผู้มาติดต่อ', visCompany: 'บริษัท', visPhone: 'โทรศัพท์', visPhoneHelp: 'ไม่บังคับ เพื่อให้แผนกต้อนรับโทรหาได้', visPurpose: 'วัตถุประสงค์', visDate: 'วันที่',
+  visSaved: 'ลงทะเบียนผู้มาติดต่อแล้ว', visCancelQ: 'ยกเลิกการมาติดต่อนี้?', vs_expected: 'รอพบ', vs_in: 'อยู่ในอาคาร', vs_out: 'ออกแล้ว', vs_cancelled: 'ยกเลิก',
   lcTitle: 'ศูนย์การเรียนรู้', lcHelp: 'หลักสูตร เส้นทางการเรียนรู้ คู่มือ และบันทึกการอบรมที่เรียนได้ทุกเวลา', lcConfirmBy: 'กรุณายืนยันว่าอ่านแล้วภายใน', lcRead: 'อ่าน', lcOpen: 'เปิดศูนย์การเรียนรู้',
   trnTitle: 'การอบรมที่ต้องทำ', trnDue: 'กำหนด', trnOpen: 'เริ่ม', trnNone: 'ไม่มีการอบรมที่ต้องทำ', trnAll: 'การอบรมทั้งหมดของฉัน',
   licTitle: 'ใบอนุญาตและใบรับรอง', licNone: 'ยังไม่มีการบันทึก', licAdd: 'เพิ่มได้ในระบบฝึกอบรม', licExp: 'หมดอายุ', licNoExp: 'ไม่มีวันหมดอายุ', ls_to_check: 'รอตรวจสอบ', ls_valid: 'ใช้ได้', ls_expiring: 'ใกล้หมดอายุ', ls_expired: 'หมดอายุแล้ว', ls_rejected: 'ไม่รับ',
