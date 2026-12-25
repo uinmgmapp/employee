@@ -96,6 +96,8 @@ async function loadAll() {
   myLics = (lc.data ?? []) as MyLic[];
   const tr = await sb.from('trn_assignments').select('id, course_id, course_code, course_title, course_title_th, due_on').eq('employee_id', id).eq('status', 'assigned').order('due_on');
   myTrn = (tr.data ?? []) as MyTrn[];
+  const ra = await sb.from('trn_resources').select('id, title, title_th, ack_due_on').eq('needs_my_ack', true).order('ack_due_on');
+  myAcks = (ra.data ?? []) as MyAck[];
   const sp = await sb.from('trn_session_people').select('session_id, checked_in_at').eq('employee_id', id).limit(50);
   const sids = ((sp.data ?? []) as { session_id: string; checked_in_at: string | null }[]);
   const tss = sids.length ? await sb.from('trn_sessions').select('id, course_title, course_title_th, starts_at, ends_at, place, mode, meeting_link, status').in('id', sids.map((x) => x.session_id)) : { data: [] };
@@ -109,6 +111,8 @@ type MyLic = { id: string; name: string; name_th: string | null; issuer: string 
 let myLics: MyLic[] = [];
 type MyTrn = { id: string; course_id: string; course_code: string; course_title: string; course_title_th: string | null; due_on: string };
 let myTrn: MyTrn[] = [];
+type MyAck = { id: string; title: string; title_th: string | null; ack_due_on: string };
+let myAcks: MyAck[] = [];
 type MySes = { id: string; course_title: string; course_title_th: string | null; starts_at: string; ends_at: string; place: string | null; mode: string; meeting_link: string | null; status: string; checked_in_at?: string | null };
 let mySes: MySes[] = [];
 const sesOpenNow = (s: MySes) => s.status === 'planned' && Date.parse(s.starts_at) - 30 * 60e3 <= Date.now() && Date.parse(s.ends_at) >= Date.now();
@@ -136,6 +140,14 @@ function trnCard() {
     h('div', { class: 'grow' }, h('div', null, lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title), h('div', { class: 'xs mut' }, `${x.course_code} · ${tx('trnDue')} ${d(x.due_on)}`)),
     h('a', { class: 'btn sm', href: `../training/#learn-${x.course_id}` }, tx('trnOpen'))))) : h('div', { class: 'empty' }, tx('trnNone')),
     { flush: true, acts: [h('a', { class: 'btn sm', href: '../training/#mine' }, tx('trnAll'))] });
+}
+/** The Self-learning Center, and anything I am asked to confirm I have read. */
+function centerCard() {
+  return card(tx('lcTitle'), [h('p', { class: 'sm mut' }, tx('lcHelp')),
+    myAcks.length ? h('ul', { class: 'list' }, myAcks.map((a) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.title_th ? a.title_th : a.title), h('div', { class: 'xs mut' }, `${tx('lcConfirmBy')} ${d(a.ack_due_on)}`)),
+      h('a', { class: 'btn sm', href: '../training/#center' }, tx('lcRead'))))) : null] as Node[],
+    { flush: !!myAcks.length, acts: [h('a', { class: 'btn sm p', href: '../training/#center' }, tx('lcOpen'))] });
 }
 /** Licences and certificates on my profile. The Training platform keeps them; I add mine there. */
 function licCard() {
@@ -229,6 +241,7 @@ function detailsView() {
     ]),
     sesCard(),
     trnCard(),
+    centerCard(),
     licCard(),
     creqs.length ? card(tx('yourRequests'), h('ul', { class: 'list' }, creqs.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, `${tx(('f_' + r.field) as TKey)}: ${r.new_value || '—'}`), h('div', { class: 'xs mut' }, [fmtDateTime(r.created_at, lang), r.note].filter(Boolean).join(' · '))),
