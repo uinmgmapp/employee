@@ -1,7 +1,7 @@
 import { lang } from './shared/i18n';
 
 const en = {
-  title: 'Employee portal', dashboard: 'Dashboard', work: 'My work', details: 'My details', leave: 'Leave', attendance: 'Attendance', phone: 'My phone',
+  title: 'Employee portal', dashboard: 'Dashboard', work: 'My work', details: 'My details', leave: 'Leave', attendance: 'Attendance', supplies: 'Supplies', phone: 'My phone',
   save: 'Save', saved: 'Saved', close: 'Close', cancel: 'Cancel', remove: 'Remove', none: 'None', yes: 'Yes', no: 'No',
   name: 'Name', nameTh: 'Name (Thai)', nickname: 'Nickname', email: 'Email', phoneNo: 'Phone', empNo: 'Employee no.', unit: 'Unit', site: 'Home site',
   position: 'Position', supervisor: 'Supervisor', joined: 'Start date', empType: 'Employment type', probationEnd: 'Probation ends', contractEnd: 'Contract ends',
@@ -24,7 +24,7 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
-  title: 'พอร์ทัลพนักงาน', dashboard: 'แดชบอร์ด', work: 'งานของฉัน', details: 'ข้อมูลของฉัน', leave: 'การลา', attendance: 'การลงเวลา', phone: 'โทรศัพท์ของฉัน',
+  title: 'พอร์ทัลพนักงาน', dashboard: 'แดชบอร์ด', work: 'งานของฉัน', details: 'ข้อมูลของฉัน', leave: 'การลา', attendance: 'การลงเวลา', supplies: 'เบิกพัสดุ', phone: 'โทรศัพท์ของฉัน',
   save: 'บันทึก', saved: 'บันทึกแล้ว', close: 'ปิด', cancel: 'ยกเลิก', remove: 'ลบ', none: 'ไม่มี', yes: 'ใช่', no: 'ไม่',
   name: 'ชื่อ', nameTh: 'ชื่อ (ไทย)', nickname: 'ชื่อเล่น', email: 'อีเมล', phoneNo: 'โทรศัพท์', empNo: 'รหัสพนักงาน', unit: 'หน่วยงาน', site: 'ไซต์ประจำ',
   position: 'ตำแหน่ง', supervisor: 'หัวหน้า', joined: 'วันเริ่มงาน', empType: 'ประเภทการจ้าง', probationEnd: 'สิ้นสุดทดลองงาน', contractEnd: 'สิ้นสุดสัญญา',

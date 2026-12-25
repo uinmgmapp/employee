@@ -21,9 +21,13 @@ type LReq = { id: string; employee_id: string; employee_name: string; leave_type
 type CReq = { id: string; field: string; old_value: string | null; new_value: string; status: string; created_at: string; note: string | null };
 type Punch = { id: string; kind: 'in' | 'out'; site_name: string | null; device_time: string; offline: boolean; voided: boolean; note: string | null };
 type Phone = { device_key: string; label: string | null; activated_at: string };
+type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string };
+type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null; note: string | null;
+  lines: { name: string; name_th: string | null; variant: string | null; qty: number; issued_qty: number }[] };
+type Site = { id: string; code: string; name: string };
 type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
 
-const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'phone'] as const;
+const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'phone'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -32,6 +36,7 @@ let me: Whoami;
 let emp: Emp;
 let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'dashboard';
 let bal: Bal[] = [], types: LType[] = [], myLeave: LReq[] = [], teamLeave: LReq[] = [], creqs: CReq[] = [], tasks: Task[] = [];
+let sitems: SItem[] = [], sreqs: SReq[] = [], allSites: Site[] = [];
 let held = 0, toAccept = 0, supName = '', unitName = '', siteName = '';
 
 const opt = (v: string, label: string, sel = false) => h('option', { value: v, selected: sel || undefined }, label);
@@ -81,6 +86,12 @@ async function loadAll() {
     emp.unit_id ? sb.from('units').select('name').eq('id', emp.unit_id).maybeSingle() : Promise.resolve({ data: null }),
     emp.site_id ? sb.from('sites').select('name').eq('id', emp.site_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const [si, sr, ss] = await Promise.all([
+    sb.from('stock_items').select('id, code, name, name_th, variant, unit').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
+    sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, note, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(50),
+    sb.from('sites').select('id, code, name').order('code'),
+  ]);
+  sitems = (si.data ?? []) as SItem[]; sreqs = (sr.data ?? []) as SReq[]; allSites = (ss.data ?? []) as Site[];
   supName = (sup.data as string | null) ?? '';
   unitName = (un.data as { name?: string } | null)?.name ?? ''; siteName = (st.data as { name?: string } | null)?.name ?? '';
 }
@@ -91,6 +102,7 @@ const openSteps = () => tasks.filter((x) => !x.done_at);
 function render() {
   const waiting = teamLeave.length + toAccept + openSteps().length;
   const acts: Node[] = [];
+  if (tab === 'supplies') acts.push(h('button', { class: 'btn p', disabled: !sitems.length, onclick: () => requestSupplies() }, '+ ' + t('sNew')));
   if (tab === 'leave' || tab === 'dashboard') acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
   const view = shell({
     root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'emp',
@@ -100,7 +112,7 @@ function render() {
     tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
   });
   mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'details' ? detailsView()
-    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : phoneView());
+    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : phoneView());
 }
 
 // ---------- dashboard ----------
@@ -208,6 +220,37 @@ function requestLeave() {
         p_part: part.value, p_reason: reason.value.trim() || null, p_client_created_at: new Date().toISOString() });
       close(); toast(tx('sent')); tab = 'leave'; await refresh();
     } catch { /* shown */ }
+  });
+}
+
+// ---------- supplies ----------
+const iname = (i: { name: string; name_th: string | null; variant: string | null }) => `${lang === 'th' && i.name_th ? i.name_th : i.name}${i.variant ? ' · ' + i.variant : ''}`;
+const sPill = (s: string) => h('span', { class: `pill ${s === 'pending' ? 'amb' : s === 'issued' ? 'grn' : s === 'rejected' ? 'red' : ''}` },
+  s === 'pending' ? tx('waiting') : t(s === 'issued' ? 'sIssued' : s === 'rejected' ? 'sRejected' : 'sCancelled'));
+function suppliesView() {
+  return [
+    sitems.length ? null : h('div', { class: 'banner info' }, t('sNoItems')),
+    card(t('sMine'), sreqs.length ? h('ul', { class: 'list' }, sreqs.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, r.lines.map((l) => `${iname(l)} × ${r.status === 'issued' ? l.issued_qty : l.qty}`).join(', ')),
+        h('div', { class: 'xs mut' }, [r.ref, r.site_code, fmtDateTime(r.created_at, lang), r.note, r.reason].filter(Boolean).join(' · '))),
+      sPill(r.status),
+      r.status === 'pending' ? h('button', { class: 'btn sm ghost', onclick: async () => { try { await rpc('stock_request_cancel', { p_id: r.id }); toast(tx('saved')); await refresh(); } catch { /* shown */ } } }, tx('cancelReq')) : null))) : h('div', { class: 'empty' }, t('sNone')), { flush: true }),
+  ];
+}
+function requestSupplies() {
+  const site = h('select', { required: true }, allSites.map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === emp.site_id)));
+  const note = h('input', { placeholder: t('sNoteHint') });
+  const linesBox = h('div', { class: 'slines' });
+  const addLine = () => linesBox.appendChild(h('div', { class: 'row sline' },
+    h('select', { class: 'grow' }, sitems.map((i) => opt(i.id, iname(i)))), h('input', { type: 'number', min: 1, max: 500, value: 1, class: 'qtyin' })));
+  addLine();
+  const { close } = sheet(t('sNew'), [field(t('sCollect'), site), h('div', { class: 'dsec' }, t('sItems')), linesBox,
+    h('button', { type: 'button', class: 'btn sm', onclick: addLine }, '+ ' + t('sAddItem')), field(t('note'), note, { full: true })],
+  [h('button', { type: 'submit', class: 'btn p' }, t('send'))], async () => {
+    const lines = Array.from(linesBox.querySelectorAll('.sline')).map((row) => ({ item_id: (row.querySelector('select') as HTMLSelectElement).value,
+      qty: Number((row.querySelector('input') as HTMLInputElement).value) })).filter((l) => l.qty > 0);
+    if (!lines.length) return;
+    try { await rpc('stock_request', { p: { id: crypto.randomUUID(), site_id: site.value, note: note.value.trim(), lines } }); close(); toast(tx('sent')); tab = 'supplies'; await refresh(); } catch { /* shown */ }
   });
 }
 
