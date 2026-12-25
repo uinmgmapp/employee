@@ -92,10 +92,23 @@ async function loadAll() {
     sb.from('sites').select('id, code, name').order('code'),
   ]);
   sitems = (si.data ?? []) as SItem[]; sreqs = (sr.data ?? []) as SReq[]; allSites = (ss.data ?? []) as Site[];
+  const lc = await sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on');
+  myLics = (lc.data ?? []) as MyLic[];
   supName = (sup.data as string | null) ?? '';
   unitName = (un.data as { name?: string } | null)?.name ?? ''; siteName = (st.data as { name?: string } | null)?.name ?? '';
 }
 async function refresh() { await loadAll(); render(); }
+
+type MyLic = { id: string; name: string; name_th: string | null; issuer: string | null; expires_on: string | null; live_status: string };
+let myLics: MyLic[] = [];
+/** Licences and certificates on my profile. The Training platform keeps them; I add mine there. */
+function licCard() {
+  return card(tx('licTitle'), myLics.length ? h('ul', { class: 'list' }, myLics.map((l) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, lang === 'th' && l.name_th ? l.name_th : l.name),
+      h('div', { class: 'xs mut' }, [l.issuer, l.expires_on ? `${tx('licExp')} ${d(l.expires_on)}` : tx('licNoExp')].filter(Boolean).join(' · '))),
+    h('span', { class: `pill ${l.live_status === 'valid' ? 'grn' : ['expired', 'rejected'].includes(l.live_status) ? 'red' : 'amb'}` }, tx(('ls_' + l.live_status) as TKey))))) : h('div', { class: 'empty' }, tx('licNone')),
+    { flush: true, acts: [h('a', { class: 'btn sm', href: '../training/#mine' }, tx('licAdd'))] });
+}
 
 const openSteps = () => tasks.filter((x) => !x.done_at);
 
@@ -178,6 +191,7 @@ function detailsView() {
         emp.probation_end ? row(tx('probationEnd'), d(emp.probation_end)) : null, emp.contract_end ? row(tx('contractEnd'), d(emp.contract_end)) : null),
       h('div', { class: 'mut sm' }, tx('changeHelp')),
     ]),
+    licCard(),
     creqs.length ? card(tx('yourRequests'), h('ul', { class: 'list' }, creqs.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, `${tx(('f_' + r.field) as TKey)}: ${r.new_value || '—'}`), h('div', { class: 'xs mut' }, [fmtDateTime(r.created_at, lang), r.note].filter(Boolean).join(' · '))),
       pill(r.status)))), { flush: true }) : null,
