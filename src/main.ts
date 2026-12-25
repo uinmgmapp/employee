@@ -44,6 +44,9 @@ const d = (iso: string | null) => (iso ? fmtDate(iso, lang) : '');
 const typeName = (code: string) => { const x = types.find((y) => y.code === code) ?? bal.find((y) => y.leave_type === code);
   return x ? (lang === 'th' && x.name_th ? x.name_th : x.name) : code; };
 const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'pending' ? 'amb' : s === 'rejected' ? 'red' : ''}` }, tx(s as TKey) ?? s);
+// Tabs that belong to a licensed app (Admin > App licences); the rest are workplace core.
+const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility' };
+const tabOk = (k: Tab) => !TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!);
 const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + k); render(); };
 const kpi = (v: number | string, l: string, tone = '', go?: () => void) =>
   h(go ? 'button' : 'div', { class: `kpi ${tone}`, onclick: go }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
@@ -166,18 +169,19 @@ function licCard() {
 const openSteps = () => tasks.filter((x) => !x.done_at);
 
 function render() {
+  if (!tabOk(tab)) tab = 'dashboard';
   const waiting = teamLeave.length + toAccept + openSteps().length;
   const acts: Node[] = [];
   if (tab === 'incident') acts.push(h('button', { class: 'btn p', onclick: () => reportIncident() }, '+ ' + t('reportIncident')));
   if (tab === 'visitors') acts.push(h('button', { class: 'btn p', disabled: !allSites.length, onclick: () => editVisitor() }, '+ ' + tx('visNew')));
   if (tab === 'supplies') acts.push(h('button', { class: 'btn p', disabled: !sitems.length, onclick: () => requestSupplies() }, '+ ' + t('sNew')));
-  if (tab === 'leave' || tab === 'dashboard') acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
+  if ((tab === 'leave' || tab === 'dashboard') && tabOk('leave')) acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
   const view = shell({
     root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'emp',
     brand: tx('title'), groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
       work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
     title: tx(tab), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
-    tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
+    tabs: TABS.filter((k) => !SIDE.includes(k) && tabOk(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
   });
   mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'details' ? detailsView()
     : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : tab === 'visitors' ? visitorsView() : tab === 'incident' ? incidentView() : phoneView());
