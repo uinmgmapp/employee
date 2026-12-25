@@ -1,6 +1,7 @@
 import { lang } from './shared/i18n';
 
 const en = {
+  trnTitle: 'My training to do', trnDue: 'due', trnOpen: 'Start', trnNone: 'No training due.', trnAll: 'All my training',
   licTitle: 'Licences and certificates', licNone: 'None recorded yet.', licAdd: 'Add one in Training', licExp: 'Expires', licNoExp: 'No expiry', ls_to_check: 'Waiting for check', ls_valid: 'Valid', ls_expiring: 'Expires soon', ls_expired: 'Expired', ls_rejected: 'Turned down',
   title: 'Employee portal', dashboard: 'Dashboard', work: 'My work', details: 'My details', leave: 'Leave', attendance: 'Attendance', supplies: 'Supplies', phone: 'My phone',
   save: 'Save', saved: 'Saved', close: 'Close', cancel: 'Cancel', remove: 'Remove', none: 'None', yes: 'Yes', no: 'No',
@@ -25,6 +26,7 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
+  trnTitle: 'การอบรมที่ต้องทำ', trnDue: 'กำหนด', trnOpen: 'เริ่ม', trnNone: 'ไม่มีการอบรมที่ต้องทำ', trnAll: 'การอบรมทั้งหมดของฉัน',
   licTitle: 'ใบอนุญาตและใบรับรอง', licNone: 'ยังไม่มีการบันทึก', licAdd: 'เพิ่มได้ในระบบฝึกอบรม', licExp: 'หมดอายุ', licNoExp: 'ไม่มีวันหมดอายุ', ls_to_check: 'รอตรวจสอบ', ls_valid: 'ใช้ได้', ls_expiring: 'ใกล้หมดอายุ', ls_expired: 'หมดอายุแล้ว', ls_rejected: 'ไม่รับ',
   title: 'พอร์ทัลพนักงาน', dashboard: 'แดชบอร์ด', work: 'งานของฉัน', details: 'ข้อมูลของฉัน', leave: 'การลา', attendance: 'การลงเวลา', supplies: 'เบิกพัสดุ', phone: 'โทรศัพท์ของฉัน',
   save: 'บันทึก', saved: 'บันทึกแล้ว', close: 'ปิด', cancel: 'ยกเลิก', remove: 'ลบ', none: 'ไม่มี', yes: 'ใช่', no: 'ไม่',
