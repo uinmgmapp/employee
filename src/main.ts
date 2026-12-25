@@ -96,6 +96,10 @@ async function loadAll() {
   myLics = (lc.data ?? []) as MyLic[];
   const tr = await sb.from('trn_assignments').select('id, course_id, course_code, course_title, course_title_th, due_on').eq('employee_id', id).eq('status', 'assigned').order('due_on');
   myTrn = (tr.data ?? []) as MyTrn[];
+  const sp = await sb.from('trn_session_people').select('session_id, checked_in_at').eq('employee_id', id).limit(50);
+  const sids = ((sp.data ?? []) as { session_id: string; checked_in_at: string | null }[]);
+  const tss = sids.length ? await sb.from('trn_sessions').select('id, course_title, course_title_th, starts_at, ends_at, place, mode, meeting_link, status').in('id', sids.map((x) => x.session_id)) : { data: [] };
+  mySes = ((tss.data ?? []) as MySes[]).map((x) => ({ ...x, checked_in_at: sids.find((y) => y.session_id === x.id)?.checked_in_at ?? null }));
   supName = (sup.data as string | null) ?? '';
   unitName = (un.data as { name?: string } | null)?.name ?? ''; siteName = (st.data as { name?: string } | null)?.name ?? '';
 }
@@ -105,6 +109,28 @@ type MyLic = { id: string; name: string; name_th: string | null; issuer: string 
 let myLics: MyLic[] = [];
 type MyTrn = { id: string; course_id: string; course_code: string; course_title: string; course_title_th: string | null; due_on: string };
 let myTrn: MyTrn[] = [];
+type MySes = { id: string; course_title: string; course_title_th: string | null; starts_at: string; ends_at: string; place: string | null; mode: string; meeting_link: string | null; status: string; checked_in_at?: string | null };
+let mySes: MySes[] = [];
+const sesOpenNow = (s: MySes) => s.status === 'planned' && Date.parse(s.starts_at) - 30 * 60e3 <= Date.now() && Date.parse(s.ends_at) >= Date.now();
+function sesCard() {
+  const up = mySes.filter((s) => s.status === 'planned' && Date.parse(s.ends_at) >= Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  if (!up.length) return null;
+  return card(tx('sesTitle'), h('ul', { class: 'list' }, up.map((s) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, lang === 'th' && s.course_title_th ? s.course_title_th : s.course_title),
+      h('div', { class: 'xs mut' }, [fmtDateTime(s.starts_at, lang), s.mode === 'onsite' ? s.place : tx('sesOnline')].filter(Boolean).join(' · '))),
+    sesOpenNow(s) && s.mode !== 'onsite' && s.meeting_link && /^https:\/\//i.test(s.meeting_link) ? h('a', { class: 'btn sm', href: s.meeting_link, target: '_blank', rel: 'noopener noreferrer' }, tx('sesJoin')) : null,
+    sesOpenNow(s) && !s.checked_in_at ? h('button', { class: 'btn sm p', onclick: () => pinIn(s) }, tx('sesCheckIn')) : null,
+    s.checked_in_at ? h('span', { class: 'pill grn' }, tx('sesIn')) : null))), { flush: true });
+}
+function pinIn(s: MySes) {
+  const pin = h('input', { inputmode: 'numeric', maxlength: 6, required: true, placeholder: '000000' }) as HTMLInputElement;
+  const { close } = sheet(tx('sesCheckIn'), [h('div', { class: 'mut sm' }, tx('sesPinHelp')), pin], [h('button', { type: 'submit', class: 'btn p' }, tx('sesCheckIn'))], async () => {
+    const { data, error } = await sb.rpc('trn_check_in_pin', { p_session: s.id, p_pin: pin.value });
+    if (error) { toast(errText(error), 'err'); return; }
+    if (!(data as { ok: boolean }).ok) { toast(tx('sesPinWrong'), 'err'); return; }
+    close(); toast(tx('sesIn')); await refresh();
+  });
+}
 function trnCard() {
   return card(tx('trnTitle'), myTrn.length ? h('ul', { class: 'list' }, myTrn.map((x) => h('li', null,
     h('div', { class: 'grow' }, h('div', null, lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title), h('div', { class: 'xs mut' }, `${x.course_code} · ${tx('trnDue')} ${d(x.due_on)}`)),
@@ -201,6 +227,7 @@ function detailsView() {
         emp.probation_end ? row(tx('probationEnd'), d(emp.probation_end)) : null, emp.contract_end ? row(tx('contractEnd'), d(emp.contract_end)) : null),
       h('div', { class: 'mut sm' }, tx('changeHelp')),
     ]),
+    sesCard(),
     trnCard(),
     licCard(),
     creqs.length ? card(tx('yourRequests'), h('ul', { class: 'list' }, creqs.map((r) => h('li', null,
