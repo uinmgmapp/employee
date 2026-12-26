@@ -7,6 +7,7 @@ import { h, mount, toast, fmtDate, fmtDateTime } from './shared/ui';
 import { t, lang } from './shared/i18n';
 import { shell, card, field, sheet } from './shared/shell';
 import { navGroups } from './shared/nav';
+import { pointsView } from './shared/points';
 import { tx, type TKey } from './text';
 import { itApp, handoversCard, learnApp, openCourse, leaveLearning } from './self/self';
 import { loadMine, mineView, reqView, newReqSheet, type Req } from './self/pr';
@@ -29,7 +30,7 @@ type SReq = { id: string; ref: string; status: string; site_code: string; create
 type Site = { id: string; code: string; name: string };
 type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
 
-const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'myassets', 'mytraining', 'itaccess', 'visitors', 'purchase', 'docs', 'incident', 'phone'] as const;
+const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'myassets', 'mytraining', 'itaccess', 'visitors', 'purchase', 'docs', 'points', 'incident', 'phone'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -48,7 +49,7 @@ const typeName = (code: string) => { const x = types.find((y) => y.code === code
 const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'pending' ? 'amb' : s === 'rejected' ? 'red' : ''}` }, tx(s as TKey) ?? s);
 // Tabs that belong to a licensed app (Admin > App licences); the rest are workplace core.
 const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility',
-  myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents' };
+  myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const tabOk = (k: Tab) => !TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!);
 const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + k); window.scrollTo(0, 0); render(); };
 // Self Apps from the portal's Home open this page with a hash; follow later hash changes too.
@@ -192,7 +193,7 @@ function render() {
   mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'details' ? detailsView()
     : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : tab === 'visitors' ? visitorsView() : tab === 'incident' ? incidentView()
     : tab === 'myassets' ? later(assetsView()) : tab === 'mytraining' ? later(trainingView()) : tab === 'itaccess' ? later(itApp(me, render))
-    : tab === 'purchase' ? later(purchaseView()) : tab === 'docs' ? later(docsView()) : phoneView());
+    : tab === 'purchase' ? later(purchaseView()) : tab === 'docs' ? later(docsView()) : tab === 'points' ? later(pointsView(render)) : phoneView());
 }
 
 // ---------- dashboard ----------

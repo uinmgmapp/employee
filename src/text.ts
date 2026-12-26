@@ -31,7 +31,7 @@ const en = {
   assets: 'My assets', assetsHeld: 'Assets you hold', toAccept: 'Handovers waiting for you', openAssets: 'Open My assets',
   steps: 'Steps for you', nothing: 'Nothing here yet.', allClear: 'Nothing is waiting for you.', due: 'Due',
   today: 'Today', lastPunch: 'Last clock-in', noFieldAccess: 'You don’t use the field app.', mfa: 'Deciding team leave needs two-step sign-in.',
-  myassets: 'My assets', mytraining: 'Training', itaccess: 'IT access', purchase: 'Purchase request', docs: 'Documents', prNew: 'New request',
+  myassets: 'My assets', mytraining: 'Training', itaccess: 'IT access', purchase: 'Purchase request', docs: 'Documents', points: 'Points', prNew: 'New request',
   assetsHelp: 'Assets the company has given you. The team that looks after each asset hands it over and takes it back.', trnDone: 'Training I have finished',
   licAddMine: 'Add my licence', licAddHelp: 'Add a licence or certificate you hold. The Training team checks it, then it shows on your profile.',
   licName: 'Licence or certificate', licNameTh: 'Name (Thai)', licIssuer: 'Issued by', licIssued: 'Issued on', licExpires: 'Expires on', licExpiresHelp: 'Leave empty if it does not expire.',
@@ -39,7 +39,7 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
-  myassets: 'ทรัพย์สินของฉัน', mytraining: 'การฝึกอบรม', itaccess: 'สิทธิ์ใช้งานระบบ', purchase: 'ขอซื้อ', docs: 'เอกสาร', prNew: 'ขอซื้อใหม่',
+  myassets: 'ทรัพย์สินของฉัน', mytraining: 'การฝึกอบรม', itaccess: 'สิทธิ์ใช้งานระบบ', purchase: 'ขอซื้อ', docs: 'เอกสาร', points: 'คะแนน', prNew: 'ขอซื้อใหม่',
   assetsHelp: 'ทรัพย์สินที่บริษัทมอบให้คุณ ทีมที่ดูแลทรัพย์สินแต่ละประเภทเป็นผู้ส่งมอบและรับคืน', trnDone: 'การอบรมที่ผ่านแล้ว',
   licAddMine: 'เพิ่มใบอนุญาตของฉัน', licAddHelp: 'เพิ่มใบอนุญาตหรือใบรับรองที่คุณมี ทีมฝึกอบรมจะตรวจก่อนแสดงในประวัติของคุณ',
   licName: 'ใบอนุญาตหรือใบรับรอง', licNameTh: 'ชื่อ (ไทย)', licIssuer: 'ออกโดย', licIssued: 'วันที่ออก', licExpires: 'วันหมดอายุ', licExpiresHelp: 'เว้นว่างถ้าไม่มีวันหมดอายุ',
