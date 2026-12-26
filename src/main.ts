@@ -539,19 +539,23 @@ async function docsView(): Promise<Node[]> {
     if (w) w.location.href = r.data.signedUrl; else location.href = r.data.signedUrl;
   };
   const todo = list.filter((x) => x.read_ack && !x.acked);
-  let q = '';
+  let q = '', ty = '';
   const ul = h('ul', { class: 'list' });
-  const draw = () => ul.replaceChildren(...list.filter((x) => !q || `${x.no} ${x.title} ${x.title_th ?? ''}`.toLowerCase().includes(q)).map((x) => h('li', null,
+  const shown = () => list.filter((x) => (!q || `${x.no} ${x.title} ${x.title_th ?? ''}`.toLowerCase().includes(q)) && (!ty || x.type_name === ty));
+  const draw = () => ul.replaceChildren(...(shown().length ? shown().map((x) => h('li', null,
     h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.no), ' ', lang === 'th' && x.title_th ? x.title_th : x.title),
       h('div', { class: 'xs mut' }, [x.type_name, x.unit_name, `v${x.version}`, x.effective_on ? d(x.effective_on) : null].filter(Boolean).join(' · '))),
     h('div', { class: 'row' },
       x.pdf_path ? h('button', { class: 'btn sm', onclick: () => openPdf(x.pdf_path) }, t('fDocsOpen')) : null,
       x.read_ack && !x.acked ? h('button', { class: 'btn sm p', onclick: async () => { const r = await sb.rpc('dc_ack', { p_doc: x.id }); if (r.error) { toast(errText(r.error), 'err'); return; } toast(tx('saved')); render(); } }, t('fDocsRead')) : null,
-      x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null))));
+      x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null))) : [h('li', null, h('div', { class: 'empty grow' }, t('wNothing')))]));
   draw();
+  const types = [...new Set(list.map((x) => x.type_name))].sort();
   return [
     todo.length ? h('div', { class: 'banner warn' }, `${todo.length} ${t('fDocsToRead')}`) : h('div'),
-    card(`${t('saDocs')} (${list.length})`, list.length ? [h('div', { class: 'filters' }, h('input', { placeholder: tx('docsSearch'), oninput: (e: Event) => { q = (e.target as HTMLInputElement).value.trim().toLowerCase(); draw(); } })), ul]
-      : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true }),
+    list.length ? h('div', { class: 'filters' },
+      h('input', { type: 'search', placeholder: tx('docsSearch'), oninput: (e: Event) => { q = (e.target as HTMLInputElement).value.trim().toLowerCase(); draw(); } }),
+      h('select', { onchange: (e: Event) => { ty = (e.target as HTMLSelectElement).value; draw(); } }, h('option', { value: '' }, tx('docsAllTypes')), ...types.map((x) => h('option', { value: x }, x)))) : h('div'),
+    card(`${t('saDocs')} (${list.length})`, list.length ? ul : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true }),
   ];
 }

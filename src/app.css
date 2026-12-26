@@ -7,3 +7,6 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 button.kpi:hover{border-color:var(--acc-line)}
 .task{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
 .task .tt2{flex:1}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters input,.filters select{padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0}
+.filters input{flex:1 1 220px}

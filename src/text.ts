@@ -35,7 +35,7 @@ const en = {
   assetsHelp: 'Assets the company has given you. The team that looks after each asset hands it over and takes it back.', trnDone: 'Training I have finished',
   licAddMine: 'Add my licence', licAddHelp: 'Add a licence or certificate you hold. The Training team checks it, then it shows on your profile.',
   licName: 'Licence or certificate', licNameTh: 'Name (Thai)', licIssuer: 'Issued by', licIssued: 'Issued on', licExpires: 'Expires on', licExpiresHelp: 'Leave empty if it does not expire.',
-  licFile: 'Copy of the licence (PDF, PNG or JPG, up to 10 MB)', licFileBad: 'Choose a PDF, PNG or JPG up to 10 MB.', licSent: 'Sent to the Training team to check.', docsSearch: 'Search number or title',
+  licFile: 'Copy of the licence (PDF, PNG or JPG, up to 10 MB)', licFileBad: 'Choose a PDF, PNG or JPG up to 10 MB.', licSent: 'Sent to the Training team to check.', docsAllTypes: 'Every type', docsSearch: 'Search number or title',
 };
 type Dict = typeof en;
 const th: Dict = {
@@ -43,7 +43,7 @@ const th: Dict = {
   assetsHelp: 'ทรัพย์สินที่บริษัทมอบให้คุณ ทีมที่ดูแลทรัพย์สินแต่ละประเภทเป็นผู้ส่งมอบและรับคืน', trnDone: 'การอบรมที่ผ่านแล้ว',
   licAddMine: 'เพิ่มใบอนุญาตของฉัน', licAddHelp: 'เพิ่มใบอนุญาตหรือใบรับรองที่คุณมี ทีมฝึกอบรมจะตรวจก่อนแสดงในประวัติของคุณ',
   licName: 'ใบอนุญาตหรือใบรับรอง', licNameTh: 'ชื่อ (ไทย)', licIssuer: 'ออกโดย', licIssued: 'วันที่ออก', licExpires: 'วันหมดอายุ', licExpiresHelp: 'เว้นว่างถ้าไม่มีวันหมดอายุ',
-  licFile: 'สำเนาใบอนุญาต (PDF, PNG หรือ JPG ไม่เกิน 10 MB)', licFileBad: 'เลือกไฟล์ PDF, PNG หรือ JPG ไม่เกิน 10 MB', licSent: 'ส่งให้ทีมฝึกอบรมตรวจแล้ว', docsSearch: 'ค้นหาเลขที่หรือชื่อ',
+  licFile: 'สำเนาใบอนุญาต (PDF, PNG หรือ JPG ไม่เกิน 10 MB)', licFileBad: 'เลือกไฟล์ PDF, PNG หรือ JPG ไม่เกิน 10 MB', licSent: 'ส่งให้ทีมฝึกอบรมตรวจแล้ว', docsAllTypes: 'ทุกประเภท', docsSearch: 'ค้นหาเลขที่หรือชื่อ',
   sesTitle: 'รอบอบรมของฉัน', sesOnline: 'ออนไลน์', sesJoin: 'เข้าร่วมการประชุม', sesCheckIn: 'เช็คอิน', sesIn: 'เช็คอินแล้ว', sesPinHelp: 'พิมพ์รหัส 6 หลักที่แสดงบนหน้าจอของวิทยากร', sesPinWrong: 'รหัสไม่ถูกต้อง ตรวจดูหน้าจอแล้วลองอีกครั้ง',
   visitors: 'ผู้มาติดต่อ', incident: 'แจ้งเหตุการณ์', incHelp: 'แจ้งทุกเรื่องที่อาจกระทบความปลอดภัยของข้อมูล ความปลอดภัย หรือการให้บริการ เช่น โน้ตบุ๊กหรือโทรศัพท์หาย อีเมลหรือโทรศัพท์ที่น่าสงสัย ประตูที่เปิดทิ้งไว้ ข้อมูลรั่วไหล การบาดเจ็บ หรือความเสียหาย แจ้งทันทีที่พบ แม้ไม่แน่ใจ',
   incFormHelp: 'บอกสิ่งที่คุณพบ ทีมที่เกี่ยวข้องจะได้รับแจ้งทันที', incMine: 'รายการที่ฉันแจ้ง', incNone: 'คุณยังไม่ได้แจ้งเหตุการณ์', incSent: 'ขอบคุณ ส่งรายงานแล้ว',
