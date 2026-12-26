@@ -28,12 +28,22 @@ const en = {
   getCode: 'Get activation code', yourCode: 'Your activation code', codeValid: 'Type this in the field app on your new phone. It works for 15 minutes and only once.',
   phones: 'Activated phones', activatedOn: 'Activated', removePhone: 'Remove', removeAsk: 'This phone will need a new code before the field app works on it again. Remove it?',
   noPhones: 'No phone is activated yet.', notInField: 'Open this page on a computer or in your phone’s browser, not in the field app.',
-  assets: 'My assets', assetsHeld: 'Assets you hold', toAccept: 'Handovers waiting for you', openAssets: 'Open Assets',
+  assets: 'My assets', assetsHeld: 'Assets you hold', toAccept: 'Handovers waiting for you', openAssets: 'Open My assets',
   steps: 'Steps for you', nothing: 'Nothing here yet.', allClear: 'Nothing is waiting for you.', due: 'Due',
   today: 'Today', lastPunch: 'Last clock-in', noFieldAccess: 'You don’t use the field app.', mfa: 'Deciding team leave needs two-step sign-in.',
+  myassets: 'My assets', mytraining: 'Training', itaccess: 'IT access', purchase: 'Purchase request', docs: 'Documents', prNew: 'New request',
+  assetsHelp: 'Assets the company has given you. The team that looks after each asset hands it over and takes it back.', trnDone: 'Training I have finished',
+  licAddMine: 'Add my licence', licAddHelp: 'Add a licence or certificate you hold. The Training team checks it, then it shows on your profile.',
+  licName: 'Licence or certificate', licNameTh: 'Name (Thai)', licIssuer: 'Issued by', licIssued: 'Issued on', licExpires: 'Expires on', licExpiresHelp: 'Leave empty if it does not expire.',
+  licFile: 'Copy of the licence (PDF, PNG or JPG, up to 10 MB)', licFileBad: 'Choose a PDF, PNG or JPG up to 10 MB.', licSent: 'Sent to the Training team to check.', docsSearch: 'Search number or title',
 };
 type Dict = typeof en;
 const th: Dict = {
+  myassets: 'ทรัพย์สินของฉัน', mytraining: 'การฝึกอบรม', itaccess: 'สิทธิ์ใช้งานระบบ', purchase: 'ขอซื้อ', docs: 'เอกสาร', prNew: 'ขอซื้อใหม่',
+  assetsHelp: 'ทรัพย์สินที่บริษัทมอบให้คุณ ทีมที่ดูแลทรัพย์สินแต่ละประเภทเป็นผู้ส่งมอบและรับคืน', trnDone: 'การอบรมที่ผ่านแล้ว',
+  licAddMine: 'เพิ่มใบอนุญาตของฉัน', licAddHelp: 'เพิ่มใบอนุญาตหรือใบรับรองที่คุณมี ทีมฝึกอบรมจะตรวจก่อนแสดงในประวัติของคุณ',
+  licName: 'ใบอนุญาตหรือใบรับรอง', licNameTh: 'ชื่อ (ไทย)', licIssuer: 'ออกโดย', licIssued: 'วันที่ออก', licExpires: 'วันหมดอายุ', licExpiresHelp: 'เว้นว่างถ้าไม่มีวันหมดอายุ',
+  licFile: 'สำเนาใบอนุญาต (PDF, PNG หรือ JPG ไม่เกิน 10 MB)', licFileBad: 'เลือกไฟล์ PDF, PNG หรือ JPG ไม่เกิน 10 MB', licSent: 'ส่งให้ทีมฝึกอบรมตรวจแล้ว', docsSearch: 'ค้นหาเลขที่หรือชื่อ',
   sesTitle: 'รอบอบรมของฉัน', sesOnline: 'ออนไลน์', sesJoin: 'เข้าร่วมการประชุม', sesCheckIn: 'เช็คอิน', sesIn: 'เช็คอินแล้ว', sesPinHelp: 'พิมพ์รหัส 6 หลักที่แสดงบนหน้าจอของวิทยากร', sesPinWrong: 'รหัสไม่ถูกต้อง ตรวจดูหน้าจอแล้วลองอีกครั้ง',
   visitors: 'ผู้มาติดต่อ', incident: 'แจ้งเหตุการณ์', incHelp: 'แจ้งทุกเรื่องที่อาจกระทบความปลอดภัยของข้อมูล ความปลอดภัย หรือการให้บริการ เช่น โน้ตบุ๊กหรือโทรศัพท์หาย อีเมลหรือโทรศัพท์ที่น่าสงสัย ประตูที่เปิดทิ้งไว้ ข้อมูลรั่วไหล การบาดเจ็บ หรือความเสียหาย แจ้งทันทีที่พบ แม้ไม่แน่ใจ',
   incFormHelp: 'บอกสิ่งที่คุณพบ ทีมที่เกี่ยวข้องจะได้รับแจ้งทันที', incMine: 'รายการที่ฉันแจ้ง', incNone: 'คุณยังไม่ได้แจ้งเหตุการณ์', incSent: 'ขอบคุณ ส่งรายงานแล้ว',
@@ -61,7 +71,7 @@ const th: Dict = {
   getCode: 'ขอรหัสเปิดใช้', yourCode: 'รหัสเปิดใช้ของคุณ', codeValid: 'กรอกรหัสนี้ในแอปภาคสนามบนโทรศัพท์เครื่องใหม่ ใช้ได้ 15 นาทีและครั้งเดียว',
   phones: 'โทรศัพท์ที่เปิดใช้', activatedOn: 'เปิดใช้เมื่อ', removePhone: 'ลบ', removeAsk: 'โทรศัพท์เครื่องนี้จะต้องใช้รหัสใหม่ก่อนใช้แอปภาคสนามอีกครั้ง ยืนยันการลบหรือไม่',
   noPhones: 'ยังไม่มีโทรศัพท์ที่เปิดใช้', notInField: 'เปิดหน้านี้บนคอมพิวเตอร์หรือเบราว์เซอร์ในโทรศัพท์ ไม่ใช่ในแอปภาคสนาม',
-  assets: 'ทรัพย์สินของฉัน', assetsHeld: 'ทรัพย์สินที่คุณถือครอง', toAccept: 'การส่งมอบที่รอคุณรับ', openAssets: 'เปิดระบบทรัพย์สิน',
+  assets: 'ทรัพย์สินของฉัน', assetsHeld: 'ทรัพย์สินที่คุณถือครอง', toAccept: 'การส่งมอบที่รอคุณรับ', openAssets: 'เปิดทรัพย์สินของฉัน',
   steps: 'ขั้นตอนสำหรับคุณ', nothing: 'ยังไม่มีข้อมูล', allClear: 'ไม่มีงานรอคุณ', due: 'กำหนด',
   today: 'วันนี้', lastPunch: 'ลงเวลาล่าสุด', noFieldAccess: 'คุณไม่ได้ใช้แอปภาคสนาม', mfa: 'การอนุมัติใบลาของทีมต้องยืนยันตัวตนสองขั้นตอน',
 };

@@ -8,6 +8,8 @@ import { t, lang } from './shared/i18n';
 import { shell, card, field, sheet } from './shared/shell';
 import { navGroups } from './shared/nav';
 import { tx, type TKey } from './text';
+import { itApp, handoversCard, learnApp, openCourse, leaveLearning } from './self/self';
+import { loadMine, mineView, reqView, newReqSheet, type Req } from './self/pr';
 
 type Emp = {
   id: string; employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
@@ -27,7 +29,7 @@ type SReq = { id: string; ref: string; status: string; site_code: string; create
 type Site = { id: string; code: string; name: string };
 type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
 
-const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'visitors', 'incident', 'phone'] as const;
+const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'myassets', 'mytraining', 'itaccess', 'visitors', 'purchase', 'docs', 'incident', 'phone'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -45,9 +47,12 @@ const typeName = (code: string) => { const x = types.find((y) => y.code === code
   return x ? (lang === 'th' && x.name_th ? x.name_th : x.name) : code; };
 const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'pending' ? 'amb' : s === 'rejected' ? 'red' : ''}` }, tx(s as TKey) ?? s);
 // Tabs that belong to a licensed app (Admin > App licences); the rest are workplace core.
-const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility' };
+const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility',
+  myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents' };
 const tabOk = (k: Tab) => !TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!);
-const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + k); render(); };
+const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + k); window.scrollTo(0, 0); render(); };
+// Self Apps from the portal's Home open this page with a hash; follow later hash changes too.
+window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if ((TABS as readonly string[]).includes(k) && k !== tab) goTab(k as Tab); });
 const kpi = (v: number | string, l: string, tone = '', go?: () => void) =>
   h(go ? 'button' : 'div', { class: `kpi ${tone}`, onclick: go }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
 
@@ -146,16 +151,16 @@ function pinIn(s: MySes) {
 function trnCard() {
   return card(tx('trnTitle'), myTrn.length ? h('ul', { class: 'list' }, myTrn.map((x) => h('li', null,
     h('div', { class: 'grow' }, h('div', null, lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title), h('div', { class: 'xs mut' }, `${x.course_code} · ${tx('trnDue')} ${d(x.due_on)}`)),
-    h('a', { class: 'btn sm', href: `../training/#learn-${x.course_id}` }, tx('trnOpen'))))) : h('div', { class: 'empty' }, tx('trnNone')),
-    { flush: true, acts: [h('a', { class: 'btn sm', href: '../training/#mine' }, tx('trnAll'))] });
+    h('button', { class: 'btn sm', onclick: () => openLearning(x.course_id) }, tx('trnOpen'))))) : h('div', { class: 'empty' }, tx('trnNone')),
+    { flush: true });
 }
 /** The Self-learning Center, and anything I am asked to confirm I have read. */
 function centerCard() {
   return card(tx('lcTitle'), [h('p', { class: 'sm mut' }, tx('lcHelp')),
     myAcks.length ? h('ul', { class: 'list' }, myAcks.map((a) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.title_th ? a.title_th : a.title), h('div', { class: 'xs mut' }, `${tx('lcConfirmBy')} ${d(a.ack_due_on)}`)),
-      h('a', { class: 'btn sm', href: '../training/#center' }, tx('lcRead'))))) : null] as Node[],
-    { flush: !!myAcks.length, acts: [h('a', { class: 'btn sm p', href: '../training/#center' }, tx('lcOpen'))] });
+      h('button', { class: 'btn sm', onclick: () => openLearning(null) }, tx('lcRead'))))) : null] as Node[],
+    { flush: !!myAcks.length, acts: [h('button', { class: 'btn sm p', onclick: () => openLearning(null) }, tx('lcOpen'))] });
 }
 /** Licences and certificates on my profile. The Training platform keeps them; I add mine there. */
 function licCard() {
@@ -163,7 +168,7 @@ function licCard() {
     h('div', { class: 'grow' }, h('div', null, lang === 'th' && l.name_th ? l.name_th : l.name),
       h('div', { class: 'xs mut' }, [l.issuer, l.expires_on ? `${tx('licExp')} ${d(l.expires_on)}` : tx('licNoExp')].filter(Boolean).join(' · '))),
     h('span', { class: `pill ${l.live_status === 'valid' ? 'grn' : ['expired', 'rejected'].includes(l.live_status) ? 'red' : 'amb'}` }, tx(('ls_' + l.live_status) as TKey))))) : h('div', { class: 'empty' }, tx('licNone')),
-    { flush: true, acts: [h('a', { class: 'btn sm', href: '../training/#mine' }, tx('licAdd'))] });
+    { flush: true, acts: tabOk('mytraining') ? [h('button', { class: 'btn sm', onclick: () => addLicence() }, '+ ' + tx('licAddMine'))] : [] });
 }
 
 const openSteps = () => tasks.filter((x) => !x.done_at);
@@ -172,6 +177,7 @@ function render() {
   if (!tabOk(tab)) tab = 'dashboard';
   const waiting = teamLeave.length + toAccept + openSteps().length;
   const acts: Node[] = [];
+  if (tab === 'mytraining' && !learning) acts.push(h('button', { class: 'btn p', onclick: () => addLicence() }, '+ ' + tx('licAddMine')));
   if (tab === 'incident') acts.push(h('button', { class: 'btn p', onclick: () => reportIncident() }, '+ ' + t('reportIncident')));
   if (tab === 'visitors') acts.push(h('button', { class: 'btn p', disabled: !allSites.length, onclick: () => editVisitor() }, '+ ' + tx('visNew')));
   if (tab === 'supplies') acts.push(h('button', { class: 'btn p', disabled: !sitems.length, onclick: () => requestSupplies() }, '+ ' + t('sNew')));
@@ -184,7 +190,9 @@ function render() {
     tabs: TABS.filter((k) => !SIDE.includes(k) && tabOk(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
   });
   mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'details' ? detailsView()
-    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : tab === 'visitors' ? visitorsView() : tab === 'incident' ? incidentView() : phoneView());
+    : tab === 'leave' ? leaveView() : tab === 'attendance' ? attendanceView() : tab === 'supplies' ? suppliesView() : tab === 'visitors' ? visitorsView() : tab === 'incident' ? incidentView()
+    : tab === 'myassets' ? later(assetsView()) : tab === 'mytraining' ? later(trainingView()) : tab === 'itaccess' ? later(itApp(me, render))
+    : tab === 'purchase' ? later(purchaseView()) : tab === 'docs' ? later(docsView()) : phoneView());
 }
 
 // ---------- dashboard ----------
@@ -199,8 +207,8 @@ function dashboardView() {
   return [
     h('div', { class: 'kpis' },
       kpi(waitMine, tx('history') + ' · ' + tx('waiting'), waitMine ? 'amb' : '', () => goTab('leave')),
-      kpi(held, tx('assetsHeld'), '', () => { location.href = '../assets/#mine'; }),
-      kpi(toAccept, tx('toAccept'), toAccept ? 'amb' : '', () => { location.href = '../assets/#mine'; }),
+      kpi(held, tx('assetsHeld'), '', tabOk('myassets') ? () => goTab('myassets') : undefined),
+      kpi(toAccept, tx('toAccept'), toAccept ? 'amb' : '', tabOk('myassets') ? () => goTab('myassets') : undefined),
       teamLeave.length ? kpi(teamLeave.length, tx('teamLeave'), 'amb', () => goTab('work')) : null,
       openSteps().length ? kpi(openSteps().length, tx('steps'), 'amb', () => goTab('work')) : null),
     card(tx('balance'), balGrid(), { acts: [h('button', { class: 'btn sm', onclick: () => goTab('leave') }, tx('leave'))] }),
@@ -213,7 +221,7 @@ function workView() {
   const steps = openSteps();
   if (!teamLeave.length && !toAccept && !steps.length) return h('div', { class: 'empty' }, tx('allClear'));
   return [
-    toAccept ? h('div', { class: 'banner warn row' }, h('span', { class: 'grow' }, `${tx('toAccept')} (${toAccept})`), h('a', { class: 'btn sm', href: '../assets/#mine' }, tx('openAssets'))) : null,
+    toAccept ? h('div', { class: 'banner warn row' }, h('span', { class: 'grow' }, `${tx('toAccept')} (${toAccept})`), tabOk('myassets') ? h('button', { class: 'btn sm', onclick: () => goTab('myassets') }, tx('openAssets')) : null) : null,
     teamLeave.length ? card(`${tx('teamLeave')} (${teamLeave.length})`, h('ul', { class: 'list' }, teamLeave.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, h('b', null, r.employee_name), ` · ${typeName(r.leave_type)} · ${r.days} ${tx('days')}`),
         h('div', { class: 'xs mut' }, [`${d(r.start_date)}${r.end_date !== r.start_date ? ' – ' + d(r.end_date) : ''}`, r.reason].filter(Boolean).join(' · '))),
@@ -250,10 +258,7 @@ function detailsView() {
         emp.probation_end ? row(tx('probationEnd'), d(emp.probation_end)) : null, emp.contract_end ? row(tx('contractEnd'), d(emp.contract_end)) : null),
       h('div', { class: 'mut sm' }, tx('changeHelp')),
     ]),
-    sesCard(),
-    trnCard(),
-    centerCard(),
-    licCard(),
+    tabOk('mytraining') ? licCard() : null,
     creqs.length ? card(tx('yourRequests'), h('ul', { class: 'list' }, creqs.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, `${tx(('f_' + r.field) as TKey)}: ${r.new_value || '—'}`), h('div', { class: 'xs mut' }, [fmtDateTime(r.created_at, lang), r.note].filter(Boolean).join(' · '))),
       pill(r.status)))), { flush: true }) : null,
@@ -442,3 +447,108 @@ function editVisitor(v?: MyVis) {
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));
+
+// ---------- Self Apps that used to open other platforms: now pages of the Employee portal ----------
+// (the same pages the field app shows; self/self.ts and self/pr.ts are copied from apps/field in the portal repository)
+let learning = false, prOpen: Req | null = null;
+let prCats: Parameters<typeof newReqSheet>[0] = [];
+/** A tab whose content loads with its own database calls. */
+function later(p: Promise<Node[]>): Node {
+  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  p.then((nodes) => box.replaceChildren(...nodes.filter(Boolean)), (e) => box.replaceChildren(h('div', { class: 'banner bad' }, errText(e))));
+  return box;
+}
+function openLearning(courseId: string | null) {
+  tab = 'mytraining'; learning = true; openCourse(courseId); history.replaceState(null, '', '#mytraining'); window.scrollTo(0, 0); render();
+}
+
+async function assetsView(): Promise<Node[]> {
+  const [ho, as] = await Promise.all([
+    handoversCard(me, () => void refresh()),
+    sb.from('assets').select('id, code, name, name_th, asset_type, group_name, make, model, serial_no').eq('assigned_to', me.employee!.id).neq('status', 'retired').order('code'),
+  ]);
+  if (as.error) throw as.error;
+  const list = (as.data ?? []) as { id: string; code: string; name: string; name_th: string | null; asset_type: string | null; group_name: string | null; make: string | null; model: string | null; serial_no: string | null }[];
+  return [ho ?? h('div'),
+    card(`${tx('assetsHeld')} (${list.length})`, list.length ? h('ul', { class: 'list' }, list.map((a) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
+        h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.make, a.model, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, tx('nothing')), { flush: true }),
+    h('div', { class: 'mut sm' }, tx('assetsHelp'))];
+}
+
+async function trainingView(): Promise<Node[]> {
+  if (learning) return [h('button', { class: 'backbtn', onclick: () => { learning = false; leaveLearning(); render(); } }, '← ' + tx('mytraining')), ...(await learnApp(me, () => render()))];
+  const done = await sb.from('trn_assignments').select('id, course_code, course_title, course_title_th, completed_on, result, score').eq('employee_id', me.employee!.id).eq('status', 'done').order('completed_on', { ascending: false }).limit(50);
+  const rows = (done.data ?? []) as { id: string; course_code: string; course_title: string; course_title_th: string | null; completed_on: string | null; result: string | null; score: number | null }[];
+  return [sesCard() ?? h('div'), trnCard(), centerCard(), licCard(),
+    rows.length ? card(tx('trnDone'), h('ul', { class: 'list' }, rows.map((x) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title),
+        h('div', { class: 'xs mut' }, [x.course_code, x.completed_on ? d(x.completed_on) : null, x.score != null ? `${x.score}%` : null].filter(Boolean).join(' · ')))))), { flush: true }) : h('div')];
+}
+
+/** Add my own licence or certificate: Training's team checks it before it counts. */
+function addLicence() {
+  const name = h('input', { required: true }) as HTMLInputElement;
+  const nameTh = h('input') as HTMLInputElement;
+  const issuer = h('input') as HTMLInputElement;
+  const issued = h('input', { type: 'date', max: new Date().toISOString().slice(0, 10) }) as HTMLInputElement;
+  const expires = h('input', { type: 'date' }) as HTMLInputElement;
+  const note = h('input') as HTMLInputElement;
+  const file = h('input', { type: 'file', accept: 'application/pdf,image/png,image/jpeg', required: true }) as HTMLInputElement;
+  const btn = h('button', { type: 'submit', class: 'btn p' }, t('save')) as HTMLButtonElement;
+  const { close } = sheet(tx('licAddMine'), [h('div', { class: 'mut sm' }, tx('licAddHelp')),
+    h('div', { class: 'fg' }, field(tx('licName'), name), field(tx('licNameTh'), nameTh), field(tx('licIssuer'), issuer), field(tx('licIssued'), issued),
+      field(tx('licExpires'), expires, { help: tx('licExpiresHelp') }), field(tx('licFile'), file, { full: true }), field(tx('note'), note, { full: true }))], [btn], async () => {
+    const f = file.files?.[0]; if (!f) return;
+    if (f.size > 10e6 || !/^(application\/pdf|image\/png|image\/jpeg)$/.test(f.type)) { toast(tx('licFileBad'), 'err'); return; }
+    btn.disabled = true;
+    const path = `${me.employee!.id}/${crypto.randomUUID()}.${f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg'}`;
+    const up = await sb.storage.from('trn-licences').upload(path, f, { contentType: f.type, upsert: false });
+    if (up.error) { toast(errText(up.error), 'err'); btn.disabled = false; return; }
+    try {
+      await rpc('trn_licence_save', { p: { id: '', employee_id: me.employee!.id, name: name.value, name_th: nameTh.value, issuer: issuer.value, issued_on: issued.value,
+        expires_on: expires.value, course_id: '', note: note.value, file_path: path, renews_id: '' } });
+    } catch { btn.disabled = false; return; }
+    close(); toast(tx('licSent')); await refresh();
+  });
+}
+
+async function purchaseView(): Promise<Node[]> {
+  const m = await loadMine(me.employee!.id);
+  prCats = m?.cats ?? [];
+  if (prOpen && m) {
+    const r = [...m.reqs, ...m.toApprove].find((x) => x.id === prOpen!.id);
+    if (r) return reqView(r, m, { back: () => { prOpen = null; render(); }, again: () => render(), myId: me.employee!.id, ensureMfa: () => ensureMfa(root, () => render()) });
+    prOpen = null;
+  }
+  return mineView(m, { open: (r) => { prOpen = r; window.scrollTo(0, 0); render(); }, again: () => render(), newReq: () => void newReqSheet(prCats, null, () => render()) });
+}
+
+async function docsView(): Promise<Node[]> {
+  const { data, error } = await sb.rpc('dc_library');
+  if (error) throw error;
+  const list = (data ?? []) as { id: string; no: string; title: string; title_th: string | null; type_name: string; unit_name: string; version: string; effective_on: string | null; read_ack: boolean; acked: boolean; pdf_path: string | null }[];
+  const openPdf = async (path: string | null) => {
+    if (!path) return;
+    const w = window.open('', '_blank', 'noopener');
+    const r = await sb.storage.from('dc-files').createSignedUrl(path, 300);
+    if (r.error || !r.data) { w?.close(); toast(errText(r.error), 'err'); return; }
+    if (w) w.location.href = r.data.signedUrl; else location.href = r.data.signedUrl;
+  };
+  const todo = list.filter((x) => x.read_ack && !x.acked);
+  let q = '';
+  const ul = h('ul', { class: 'list' });
+  const draw = () => ul.replaceChildren(...list.filter((x) => !q || `${x.no} ${x.title} ${x.title_th ?? ''}`.toLowerCase().includes(q)).map((x) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.no), ' ', lang === 'th' && x.title_th ? x.title_th : x.title),
+      h('div', { class: 'xs mut' }, [x.type_name, x.unit_name, `v${x.version}`, x.effective_on ? d(x.effective_on) : null].filter(Boolean).join(' · '))),
+    h('div', { class: 'row' },
+      x.pdf_path ? h('button', { class: 'btn sm', onclick: () => openPdf(x.pdf_path) }, t('fDocsOpen')) : null,
+      x.read_ack && !x.acked ? h('button', { class: 'btn sm p', onclick: async () => { const r = await sb.rpc('dc_ack', { p_doc: x.id }); if (r.error) { toast(errText(r.error), 'err'); return; } toast(tx('saved')); render(); } }, t('fDocsRead')) : null,
+      x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null))));
+  draw();
+  return [
+    todo.length ? h('div', { class: 'banner warn' }, `${todo.length} ${t('fDocsToRead')}`) : h('div'),
+    card(`${t('saDocs')} (${list.length})`, list.length ? [h('div', { class: 'filters' }, h('input', { placeholder: tx('docsSearch'), oninput: (e: Event) => { q = (e.target as HTMLInputElement).value.trim().toLowerCase(); draw(); } })), ul]
+      : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true }),
+  ];
+}
