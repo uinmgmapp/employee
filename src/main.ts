@@ -37,7 +37,9 @@ type Tab = typeof TABS[number];
 const root = document.getElementById('app')!;
 let me: Whoami;
 let emp: Emp;
-let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'dashboard';
+/** The page in the address: Self/Team in the menu opens the overview, shown as #self (old #dashboard links still work). */
+const hashKey = () => { const k = location.hash.slice(1); return k === 'self' ? 'dashboard' : k; };
+let tab: Tab = (TABS as readonly string[]).includes(hashKey()) ? hashKey() as Tab : 'dashboard';
 let bal: Bal[] = [], types: LType[] = [], myLeave: LReq[] = [], teamLeave: LReq[] = [], creqs: CReq[] = [], tasks: Task[] = [];
 let sitems: SItem[] = [], sreqs: SReq[] = [], allSites: Site[] = [];
 let held = 0, toAccept = 0, supName = '', unitName = '', siteName = '';
@@ -51,9 +53,9 @@ const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' 
 const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility',
   myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const tabOk = (k: Tab) => !TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!);
-const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + k); window.scrollTo(0, 0); render(); };
+const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + (k === 'dashboard' ? 'self' : k)); window.scrollTo(0, 0); render(); };
 // Self Apps from the portal's Home open this page with a hash; follow later hash changes too.
-window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if ((TABS as readonly string[]).includes(k) && k !== tab) goTab(k as Tab); });
+window.addEventListener('hashchange', () => { const k = hashKey(); if ((TABS as readonly string[]).includes(k) && k !== tab) goTab(k as Tab); });
 const kpi = (v: number | string, l: string, tone = '', go?: () => void) =>
   h(go ? 'button' : 'div', { class: `kpi ${tone}`, onclick: go }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
 
