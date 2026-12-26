@@ -183,8 +183,8 @@ function render() {
   if (tab === 'supplies') acts.push(h('button', { class: 'btn p', disabled: !sitems.length, onclick: () => requestSupplies() }, '+ ' + t('sNew')));
   if ((tab === 'leave' || tab === 'dashboard') && tabOk('leave')) acts.push(h('button', { class: 'btn p', onclick: () => requestLeave() }, '+ ' + tx('request')));
   const view = shell({
-    root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'emp',
-    brand: tx('title'), groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
+    root, active: tab === 'work' ? 'work' : 'self',
+    brand: tx('title'), groups: navGroups(me, '../', { self: { href: undefined, onclick: () => goTab('dashboard') },
       work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
     title: tx(tab), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
     tabs: TABS.filter((k) => !SIDE.includes(k) && tabOk(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
