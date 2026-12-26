@@ -53,7 +53,7 @@ const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' 
 const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility',
   myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const tabOk = (k: Tab) => !TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!);
-const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + (k === 'dashboard' ? 'self' : k)); window.scrollTo(0, 0); render(); };
+const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + k); window.scrollTo(0, 0); render(); };
 // Self Apps from the portal's Home open this page with a hash; follow later hash changes too.
 window.addEventListener('hashchange', () => { const k = hashKey(); if ((TABS as readonly string[]).includes(k) && k !== tab) goTab(k as Tab); });
 const kpi = (v: number | string, l: string, tone = '', go?: () => void) =>
