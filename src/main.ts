@@ -533,10 +533,11 @@ async function docsView(): Promise<Node[]> {
   const list = (data ?? []) as { id: string; no: string; title: string; title_th: string | null; type_name: string; unit_name: string; version: string; effective_on: string | null; read_ack: boolean; acked: boolean; pdf_path: string | null }[];
   const openPdf = async (path: string | null) => {
     if (!path) return;
-    const w = window.open('', '_blank', 'noopener');
+    const w = window.open('', '_blank');
+    if (w) w.opener = null;
     const r = await sb.storage.from('dc-files').createSignedUrl(path, 300);
     if (r.error || !r.data) { w?.close(); toast(errText(r.error), 'err'); return; }
-    if (w) w.location.href = r.data.signedUrl; else location.href = r.data.signedUrl;
+    if (w) w.location.href = r.data.signedUrl; else if (!window.open(r.data.signedUrl, '_blank')) location.href = r.data.signedUrl;
   };
   const todo = list.filter((x) => x.read_ack && !x.acked);
   let q = '', ty = '';
