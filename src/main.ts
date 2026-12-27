@@ -30,7 +30,7 @@ type SReq = { id: string; ref: string; status: string; site_code: string; create
 type Site = { id: string; code: string; name: string };
 type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
 
-const TABS = ['dashboard', 'work', 'details', 'leave', 'attendance', 'supplies', 'myassets', 'mytraining', 'itaccess', 'visitors', 'purchase', 'docs', 'points', 'incident', 'phone'] as const;
+const TABS = ['dashboard', 'work', 'details', 'myassets', 'leave', 'attendance', 'supplies', 'mytraining', 'itaccess', 'visitors', 'purchase', 'docs', 'points', 'incident', 'phone'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
