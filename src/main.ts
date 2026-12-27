@@ -1,3 +1,4 @@
+import { emergencyMobileField } from './shared/bcp';
 import './shared/fonts';
 import './shared/styles.css';
 import './app.css';
@@ -30,7 +31,7 @@ type SReq = { id: string; ref: string; status: string; site_code: string; create
 type Site = { id: string; code: string; name: string };
 type Task = { id: string; title: string; title_th: string | null; owner: string; due_on: string | null; done_at: string | null };
 
-const TABS = ['dashboard', 'work', 'details', 'myassets', 'leave', 'attendance', 'supplies', 'mytraining', 'itaccess', 'visitors', 'purchase', 'docs', 'points', 'incident', 'phone'] as const;
+const TABS = ['dashboard', 'work', 'details', 'myassets', 'docs', 'points', 'leave', 'attendance', 'supplies', 'mytraining', 'itaccess', 'visitors', 'purchase', 'incident', 'phone'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -255,7 +256,7 @@ function detailsView() {
     card(tx('details'), [
       h('div', { class: 'fg' },
         row(tx('name'), emp.full_name, 'full_name'), row(tx('nameTh'), emp.full_name_th, 'full_name_th'), row(tx('nickname'), emp.nickname, 'nickname'),
-        row(tx('phoneNo'), emp.phone, 'phone'), row(tx('email'), emp.email), row(tx('empNo'), emp.employee_no), row(tx('unit'), unitName),
+        row(tx('phoneNo'), emp.phone, 'phone'), emergencyMobileField(), row(tx('email'), emp.email), row(tx('empNo'), emp.employee_no), row(tx('unit'), unitName),
         row(tx('position'), emp.position), row(tx('supervisor'), supName), row(tx('site'), siteName), row(tx('joined'), d(emp.joined_on)),
         row(tx('empType'), emp.employment_type ? tx(emp.employment_type as TKey) : ''),
         emp.probation_end ? row(tx('probationEnd'), d(emp.probation_end)) : null, emp.contract_end ? row(tx('contractEnd'), d(emp.contract_end)) : null,
