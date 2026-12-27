@@ -340,7 +340,7 @@ function requestSupplies() {
 
 // ---------- attendance ----------
 function attendanceView() {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   (async () => {
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     const { data, error } = await sb.from('punches').select('id, kind, site_name, device_time, offline, voided, note').eq('employee_id', me.employee!.id)
@@ -360,7 +360,7 @@ function attendanceView() {
 
 // ---------- my phone ----------
 function phoneView() {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   const codeBox = h('div');
   (async () => {
     const { data } = await sb.rpc('my_phones');
@@ -457,7 +457,7 @@ let learning = false, prOpen: Req | null = null;
 let prCats: Parameters<typeof newReqSheet>[0] = [];
 /** A tab whose content loads with its own database calls. */
 function later(p: Promise<Node[]>): Node {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   p.then((nodes) => box.replaceChildren(...nodes.filter(Boolean)), (e) => box.replaceChildren(h('div', { class: 'banner bad' }, errText(e))));
   return box;
 }
