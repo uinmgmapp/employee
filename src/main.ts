@@ -454,7 +454,7 @@ function editVisitor(v?: MyVis) {
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));
 
-// ---------- Self Apps that used to open other platforms: now pages of the Employee portal ----------
+// ---------- Self Apps that used to open other platforms: now pages of the Self service portal ----------
 // (the same pages the field app shows; self/self.ts and self/pr.ts are copied from apps/field in the portal repository)
 let learning = false, prOpen: Req | null = null;
 let prCats: Parameters<typeof newReqSheet>[0] = [];
