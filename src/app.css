@@ -10,3 +10,6 @@ button.kpi:hover{border-color:var(--acc-line)}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .filters input,.filters select{padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0}
 .filters input{flex:1 1 220px}
+
+.qrbox{width:168px;height:168px;margin:10px 0 4px;background:#fff;padding:6px;border-radius:10px;border:1px solid var(--line)}
+.qrbox svg{width:100%;height:100%;display:block}

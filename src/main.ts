@@ -1,4 +1,5 @@
 import { emergencyMobileField } from './shared/bcp';
+import QRCode from 'qrcode';
 import './shared/fonts';
 import './shared/styles.css';
 import './app.css';
@@ -53,7 +54,8 @@ const pill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' 
 // Tabs that belong to a licensed app (Admin > App licences); the rest are workplace core.
 const TAB_LICENCE: Partial<Record<Tab, string>> = { details: 'hr', leave: 'hr', attendance: 'hr', supplies: 'facility', visitors: 'facility',
   myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
-const tabOk = (k: Tab) => !TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!);
+const tabOk = (k: Tab) => (k !== 'incident' || !me.apps || me.apps.length > 0) && (k !== 'phone' || me.field_on !== false)
+  && (!TAB_LICENCE[k] || !me.apps || me.apps.includes(TAB_LICENCE[k]!));
 const goTab = (k: Tab) => { tab = k; learning = false; leaveLearning(); prOpen = null; history.replaceState(null, '', '#' + k); window.scrollTo(0, 0); render(); };
 // Self Apps from the portal's Home open this page with a hash; follow later hash changes too.
 window.addEventListener('hashchange', () => { const k = hashKey(); if ((TABS as readonly string[]).includes(k) && k !== tab) goTab(k as Tab); });
@@ -216,7 +218,7 @@ function dashboardView() {
       teamLeave.length ? kpi(teamLeave.length, tx('teamLeave'), 'amb', () => goTab('work')) : null,
       openSteps().length ? kpi(openSteps().length, tx('steps'), 'amb', () => goTab('work')) : null),
     card(tx('balance'), balGrid(), { acts: [h('button', { class: 'btn sm', onclick: () => goTab('leave') }, tx('leave'))] }),
-    me.access.field ? card(tx('phone'), h('div', { class: 'mut sm' }, tx('phoneHelp')), { acts: [h('button', { class: 'btn sm', onclick: () => goTab('phone') }, tx('getCode'))] }) : null,
+    me.access.field && me.field_on !== false ? card(tx('phone'), h('div', { class: 'mut sm' }, tx('phoneHelp')), { acts: [h('button', { class: 'btn sm', onclick: () => goTab('phone') }, tx('getCode'))] }) : null,
   ];
 }
 
@@ -365,25 +367,38 @@ function attendanceView() {
 function phoneView() {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   const codeBox = h('div');
+  const codeBtn = () => h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: async () => {
+    try {
+      const r = await rpc<{ code: string; expires_at: string }>('activation_code_new', { p_employee: null });
+      mount(codeBox, h('div', { class: 'dsec' }, tx('yourCode')), h('div', { class: 'code6' }, r.code), h('div', { class: 'mut sm' }, tx('codeValid')));
+    } catch { /* shown */ }
+  } }, tx('getCode')));
   (async () => {
     const { data } = await sb.rpc('my_phones');
     const phones = (data ?? []) as Phone[];
+    const fieldUrl = location.origin + '/field/';
+    // First setup: a QR code that opens the field app on the phone, then the steps
+    if (!phones.length) {
+      const qr = h('div', { class: 'qrbox' });
+      qr.innerHTML = await QRCode.toString(fieldUrl, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+      const step = (n: number, text: string, extra?: Node) => h('li', null, h('span', { class: 'pill amb' }, String(n)), h('div', { class: 'grow' }, h('div', null, text), extra ?? ''));
+      mount(box, card(tx('setupTitle'), [
+        h('ul', { class: 'list' },
+          step(1, tx('setup1'), h('div', null, qr, h('div', { class: 'xs mut mono' }, fieldUrl))),
+          step(2, tx('setup2')),
+          step(3, tx('setup3')),
+          step(4, tx('setup4'), h('div', null, codeBtn(), codeBox))),
+      ]));
+      return;
+    }
     mount(box,
-      card(tx('phone'), [
-        h('div', { class: 'mut sm' }, tx('phoneHelp')), codeBox,
-        h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: async () => {
-          try {
-            const r = await rpc<{ code: string; expires_at: string }>('activation_code_new', { p_employee: null });
-            mount(codeBox, h('div', { class: 'dsec' }, tx('yourCode')), h('div', { class: 'code6' }, r.code), h('div', { class: 'mut sm' }, tx('codeValid')));
-          } catch { /* shown */ }
-        } }, tx('getCode'))),
-      ]),
-      card(tx('phones'), phones.length ? h('ul', { class: 'list' }, phones.map((p) => h('li', null,
+      card(tx('phones'), h('ul', { class: 'list' }, phones.map((p) => h('li', null,
         h('div', { class: 'grow' }, h('div', null, p.label ?? '—'), h('div', { class: 'xs mut' }, `${tx('activatedOn')} ${fmtDateTime(p.activated_at, lang)}`)),
         h('button', { class: 'btn sm ghost', onclick: async () => {
           if (!confirm(tx('removeAsk'))) return;
           try { await rpc('phone_remove', { p_device: p.device_key, p_employee: null }); toast(tx('saved')); render(); } catch { /* shown */ }
-        } }, tx('removePhone'))))) : h('div', { class: 'empty' }, tx('noPhones')), { flush: true }));
+        } }, tx('removePhone'))))), { flush: true }),
+      card(tx('newPhone'), [h('div', { class: 'mut sm' }, tx('newPhoneHelp')), h('div', { class: 'xs mut mono' }, fieldUrl), codeBtn(), codeBox]));
   })();
   return box;
 }
